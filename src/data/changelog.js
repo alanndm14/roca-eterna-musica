@@ -1,7 +1,13 @@
-export const appVersion = "1.6";
-export const appBuildVersion = "1.0.42";
+export const appVersion = "1.6.1";
+export const appBuildVersion = "1.0.43";
 
 export const changelog = [
+  {
+    version: "1.6.1", date: "2026-12-14", title: "Fichas, programación y ensayo",
+    added: ["Ensayo canto por canto con letra, PDF y progreso personal por pestaña"],
+    changed: ["Materiales de ensayo al inicio de cada ficha", "Accesos rápidos al servicio, la búsqueda y el orden de cantos", "Documentos del servicio en un apartado desplegable"],
+    fixed: [], pending: []
+  },
   {
     version: "1.6", date: "2026-12-14", title: "Una vista más sencilla para cada servicio",
     added: ["Menú organizado por secciones y nueva portada del próximo servicio"],

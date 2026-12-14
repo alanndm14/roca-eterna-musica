@@ -30,9 +30,9 @@ import { downloadSongLyricsPdf, downloadProjection } from "../services/lyricsPdf
 
 function InfoRow({ label, value }) {
   return (
-    <div className="flex justify-between gap-4 rounded-2xl bg-ink/5 p-3 text-sm">
+    <div className="flex justify-between gap-4 border-b border-ink/10 py-2 text-sm last:border-0 dark:border-white/10">
       <dt className="text-ink/50">{label}</dt>
-      <dd className="text-right font-semibold text-ink">{value || "--"}</dd>
+      <dd className="min-w-0 break-words text-right font-semibold text-ink">{value || "--"}</dd>
     </div>
   );
 }
@@ -53,6 +53,7 @@ export function SongDetail() {
   const { canEdit, canDelete, profile } = useAuth();
   const isViewer = profile?.role === "viewer";
   const { songs, schedules, plannedNewSongs = [], themes, duplicateSong, deleteSong, saveSchedule, saveSong, settings, logAuditEvent } = useMusicData();
+  const [largeLyrics, setLargeLyrics] = useState(false);
   const [showPdf, setShowPdf] = useState(false);
   const [pdfTest, setPdfTest] = useState(null);
   const [editingSong, setEditingSong] = useState(false);
@@ -60,6 +61,8 @@ export function SongDetail() {
   const showMusicalKey = shouldShowMusicalKeyForUser(profile);
 
   useEffect(() => {
+    setPdfTest(null);
+    setLargeLyrics(false);
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [songId]);
 
@@ -164,7 +167,7 @@ export function SongDetail() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4" key={song.id}>
       <Button variant="subtle" onClick={() => navigate(-1)}>
         <ArrowLeft className="h-4 w-4" />
         Volver
@@ -172,12 +175,12 @@ export function SongDetail() {
 
       <Card className="relative overflow-hidden bg-white text-ink dark:bg-zinc-950 dark:text-white" style={songCoverAccentStyle(song)}>
         <SongCoverBackdrop song={song} />
-        <div className="relative z-[1] flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div className="relative z-[1] flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex min-w-0 items-start gap-4">
-            <SongCoverImage song={song} wrapperClassName="h-24 w-24 rounded-3xl border border-white/15 shadow-2xl sm:h-32 sm:w-32" />
+            <SongCoverImage song={song} wrapperClassName="h-16 w-16 rounded-2xl border border-white/15 shadow-2xl sm:h-32 sm:w-32" />
             <div className="min-w-0">
             {!isViewer ? <p className="text-sm font-semibold uppercase tracking-wide text-brass">{song.category || "normal"}</p> : null}
-            <h2 className="mt-2 text-3xl font-bold tracking-normal sm:text-4xl">{song.title}</h2>
+            <h2 className="mt-1 break-words text-2xl font-bold sm:text-4xl">{song.title}</h2>
             {song.artistOrSource ? (
               <button
                 type="button"
@@ -189,7 +192,7 @@ export function SongDetail() {
             ) : (
               <p className="mt-2 text-ink/60 dark:text-white/65">Sin artista registrado</p>
             )}
-            {!isViewer ? <div className="mt-5 flex flex-wrap gap-2">
+            {!isViewer ? <div className="mt-3 flex flex-wrap gap-2">
               {song.mainTheme ? <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brass">{song.mainTheme}</span> : null}
               {(song.otherThemes || []).map((theme) => (
                 <span key={theme} className="rounded-full bg-ink/8 px-3 py-1 text-xs font-semibold text-ink/70 dark:bg-white/10 dark:text-white/70">{theme}</span>
@@ -197,66 +200,28 @@ export function SongDetail() {
             </div> : null}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {showMusicalKey ? <span className="rounded-2xl bg-ink px-4 py-3 text-2xl font-bold text-white dark:bg-white dark:text-ink">{song.mainKey || "--"}</span> : null}
-            <Button variant="secondary" onClick={() => downloadSongLyricsPdf(song)}>
-              <FileText className="h-4 w-4" />
-              Exportar letra
-            </Button>
-            {canEdit ? (
-              <>
-                <Button variant="light" onClick={() => setEditingSong(true)}>
-                  <Edit3 className="h-4 w-4" />
-                  Editar canto
-                </Button>
-              </>
-            ) : null}
-            {canDelete ? (
-              <>
-                <Button variant="danger" onClick={removeCurrentSong}>
-                  <Trash2 className="h-4 w-4" />
-                  Eliminar canto
-                </Button>
-              </>
-            ) : null}
+          <div className="flex flex-wrap items-center gap-2 xl:max-w-xs xl:justify-end">
+            {pdfUrl && <Button onClick={() => setShowPdf(true)}><FileText size={17}/>Ver PDF</Button>}
+            {canEdit && <Button variant="secondary" onClick={() => setEditingSong(true)}><Edit3 size={16}/>Editar canto</Button>}
           </div>
         </div>
+        <div className="relative mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink/10 pt-4 text-sm dark:border-white/15">
+          {showMusicalKey && <span className="rounded-lg bg-ink px-3 py-2 font-semibold text-white">{toneSummary}</span>}
+          {!isViewer && <span><strong>{usage.length}</strong> {usage.length === 1 ? "servicio registrado" : "servicios registrados"}</span>}
+          {!isViewer && usage[0] && <span>Última vez · {formatDate(usage[0].date)}</span>}
+        </div>
       </Card>
-
-      {canEdit ? <SongCoverManager song={song} /> : null}
 
       <div className={`grid gap-5 ${isViewer ? "" : "xl:grid-cols-[1fr_380px]"}`}>
         <div className="space-y-5">
           <Card>
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-bold text-ink">PDF de letra y acordes</h3>
-              </div>
-              <FileText className="h-8 w-8 text-brass" />
+            <h3 className="text-lg font-bold text-ink">Material de ensayo</h3>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {pdfUrl && <a className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-ink/5 px-3 text-sm font-semibold text-ink" href={pdfUrl} target="_blank" rel="noreferrer"><ExternalLink size={16}/>Abrir PDF</a>}
+              {pdfUrl && !isViewer && <Button variant="subtle" onClick={copyPdf}><Copy size={16}/>Copiar enlace</Button>}
+              <Button variant="secondary" onClick={() => downloadSongLyricsPdf(song)}><FileText size={16}/>Exportar letra</Button>
             </div>
-            {pdfUrl ? (
-              <div className="mt-5 flex flex-wrap gap-3">
-                <a href={pdfUrl} target="_blank" rel="noreferrer">
-                  <Button><ExternalLink className="h-4 w-4" />Abrir PDF</Button>
-                </a>
-                {!isViewer ? <Button variant="secondary" onClick={copyPdf}><Copy className="h-4 w-4" />Copiar link</Button> : null}
-                <Button variant="subtle" onClick={() => setShowPdf(true)}>Ver dentro de la app</Button>
-                {song.localPdfPath && !isViewer ? (
-                  <Button variant="secondary" onClick={async () => setPdfTest(await testPublicPdfPath(song.localPdfPath, song.pdfVersion))}>
-                    <CheckCircle className="h-4 w-4" />
-                    Diagnosticar archivo
-                  </Button>
-                ) : null}
-              </div>
-            ) : (
-              <p className="mt-4 rounded-2xl bg-ink/5 p-4 text-sm text-ink/58">Este canto todavía no tiene PDF registrado.</p>
-            )}
-            {!isViewer ? <FileDiagnosticPanel result={pdfTest} /> : null}
-            {canEdit ? <SongGithubPdfManager song={song} /> : null}
-          </Card>
-
-          <Card>
-            <h3 className="text-lg font-bold text-ink">Escucha y enlaces</h3>
+            {!pdfUrl && <p className="mt-2 text-sm text-ink/60">PDF de acordes pendiente.</p>}
             <div className="mt-4 flex flex-wrap gap-3">
               <SongExternalLinks youtubeUrl={youtubeUrl} spotifyUrl={spotifyUrl} songTitle={song.title} compact={false} />
               {externalChordsUrl ? <a href={externalChordsUrl} target="_blank" rel="noreferrer"><Button variant="subtle"><ExternalLink className="h-4 w-4" />Acordes externos</Button></a> : null}
@@ -264,7 +229,7 @@ export function SongDetail() {
             </div>
           </Card>
 
-          {!isViewer ? <Card>
+          {!isViewer && song.internalNotes ? <Card>
             <h3 className="text-lg font-bold text-ink">Comentario</h3>
             <p className="mt-3 text-sm leading-6 text-ink/62">{song.internalNotes || "Sin comentarios."}</p>
           </Card> : null}
@@ -288,14 +253,17 @@ export function SongDetail() {
 
           {lyricsSections.length ? (
             <Card>
-              <h3 className="text-lg font-bold text-ink">Letra por secciones</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg font-bold text-ink">Letra por secciones</h3>
+                <Button variant="subtle" aria-pressed={largeLyrics} onClick={() => setLargeLyrics(!largeLyrics)}>{largeLyrics ? "Tamaño normal" : "Ampliar letra"}</Button>
+              </div>
               <Button className="mt-3" variant="secondary" onClick={() => downloadProjection(song)}>Descargar láminas PDF · 16:9</Button>
               <p className="mt-2 text-xs text-ink/65">Se respeta el orden de las secciones. Revisa los cortes antes de proyectar.</p>
               <div className="mt-4 space-y-4">
                 {lyricsSections.map((section, index) => (
                   <div key={`${section.type}-${index}`} className="rounded-2xl bg-ink/5 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-brass">{section.type}</p>
-                    <pre className="mt-3 whitespace-pre-wrap font-sans text-base leading-8 text-ink/75">{section.text}</pre>
+                    <pre className={`mt-3 whitespace-pre-wrap break-words font-sans text-ink ${largeLyrics ? "text-2xl leading-relaxed" : "text-base leading-8"}`}>{section.text}</pre>
                   </div>
                 ))}
               </div>
@@ -329,7 +297,7 @@ export function SongDetail() {
           </Card>
 
           <Card>
-            <h3 className="font-bold text-ink">Historial de uso</h3>
+            <details><summary className="cursor-pointer font-bold text-ink">Historial de uso · {usage.length}</summary>
             <div className="mt-4 space-y-2">
               {usage.length ? usage.map((schedule) => (
                 <div key={schedule.id} className="rounded-2xl bg-ink/5 p-3 text-sm">
@@ -338,9 +306,25 @@ export function SongDetail() {
                 </div>
               )) : <p className="text-sm text-ink/55">Sin historial de programación.</p>}
             </div>
+            </details>
           </Card>
         </aside> : null}
       </div>
+
+      {!isViewer && (canEdit || canDelete || song.localPdfPath) && (
+        <Card>
+          <details>
+            <summary className="cursor-pointer font-semibold text-ink">Administrar portada y archivos</summary>
+            <div className="mt-4 space-y-4">
+              {canEdit && <SongCoverManager song={song}/>}
+              {canEdit && <SongGithubPdfManager song={song}/>}
+              {song.localPdfPath && pdfUrl && <Button variant="secondary" onClick={async () => setPdfTest(await testPublicPdfPath(song.localPdfPath, song.pdfVersion))}><CheckCircle size={16}/>Diagnosticar archivo</Button>}
+              <FileDiagnosticPanel result={pdfTest}/>
+              {canDelete && <div className="border-t border-ink/10 pt-4"><Button variant="danger" onClick={removeCurrentSong}><Trash2 size={16}/>Eliminar canto</Button></div>}
+            </div>
+          </details>
+        </Card>
+      )}
 
       <Modal
         open={showPdf}

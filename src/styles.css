@@ -507,3 +507,20 @@ html:not(.dark) input::placeholder, html:not(.dark) textarea::placeholder { colo
 @media (max-width: 374px) {
   .mobile-bottom-nav span { font-size: 10px; }
 }
+
+@media (min-width: 1024px) and (min-height: 725px) {
+  .schedule-editor .song-picker { position: sticky; top: 0; }
+}
+@media (max-height: 520px) {
+  .rehearsal-layout, .schedule-editor { overflow-y: auto; }
+  .rehearsal-layout .rehearsal-reading,
+  .schedule-editor-body { flex-shrink: 0; overflow-y: visible; }
+  .rehearsal-panel { padding: .6rem; }
+  .rehearsal-panel > div:first-child { margin-bottom: .4rem; }
+  .rehearsal-layout { max-height: calc(100dvh - 6.5rem); }
+  .rehearsal-picker > div:first-child { display: none; }
+  .rehearsal-picker select { height: 2.25rem; }
+  .rehearsal-reading { padding: .75rem; }
+  .rehearsal-footer { position: sticky; bottom: 0; background: rgb(var(--color-stonewash)); padding-top: .4rem; }
+  .rehearsal-footer p { display: none; }
+}

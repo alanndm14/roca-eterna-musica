@@ -65,6 +65,8 @@ export function OnboardingGuide({ open, onClose, onFinish, logoSrc = appLogo, lo
         setRect(null);
         return;
       }
+      const disclosure = element.closest("details");
+      if (disclosure) disclosure.open = true;
       element.scrollIntoView({ behavior: "smooth", block: isMobile ? "nearest" : "center", inline: "center" });
       window.setTimeout(() => {
         if (cancelled) return;

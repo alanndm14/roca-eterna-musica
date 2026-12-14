@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { Rehearsal } from "../components/practice/Rehearsal";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Listen } from "../components/ui/Listen";
 import { pdf } from "@react-pdf/renderer";
@@ -597,7 +598,9 @@ export function MusicianView({ mediaMode = false }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {nextSchedule ? (
+            <Rehearsal key={selectionStorageKey + selectedSchedule.id} storageKey={selectionStorageKey + ":practice:" + selectedSchedule.id}
+              songs={serviceSongs} showKey={showMusicalKey} service={getServiceDisplayLabel(selectedSchedule) + " · " + formatDate(selectedSchedule.date)} />
+            {nextSchedule && nextSchedule.id !== selectedSchedule.id ? (
               <Button variant="light" onClick={selectNextSchedule}>
                 Próxima programación
               </Button>
@@ -685,9 +688,8 @@ export function MusicianView({ mediaMode = false }) {
             <ServiceReviewPanel review={serviceReview} compact interactive open={serviceReviewOpen} onToggle={() => setServiceReviewOpen((current) => !current)} />
           </div>
         ) : null}
-        <div className="mt-5">
-          <h3 className="font-bold text-ink">Documentos del servicio</h3>
-        </div>
+        <details className="mt-4 border-t border-ink/10 pt-3 dark:border-white/10">
+          <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Documentos del servicio · {serviceSongs.filter(s => s.pdfUrl).length}/{serviceSongs.length} PDF</summary>
         <div className="mt-4 rounded-3xl border border-ink/10 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -697,6 +699,7 @@ export function MusicianView({ mediaMode = false }) {
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => { setActivePdfIndex(0); setShowServicePdfs(true); }} data-tour="service-pdfs">Ver PDFs individuales</Button>
               {temporaryMergedPdf ? (
                 <>
                   <Button variant="secondary" onClick={openTemporaryMergedPdf}>Abrir PDF unido</Button>
@@ -707,13 +710,14 @@ export function MusicianView({ mediaMode = false }) {
               ) : (
                 <>
                   <Button isLoading={isMergingServiceLocal} onClick={mergeServiceFromPublicPdfs} data-tour="service-local-merge">Generar PDF unido</Button>
-                  <Button variant="secondary" onClick={() => { setActivePdfIndex(0); setShowServicePdfs(true); }} data-tour="service-pdfs">Ver PDFs individuales</Button>
+
                   <Button variant="secondary" onClick={() => setShowLocalMerge(true)}>Unir desde mi computadora</Button>
                 </>
               )}
             </div>
           </div>
         </div>
+        </details>
         {selectedIsSpecial ? (
           <div className="mt-4 rounded-3xl border border-brass/25 bg-brass/10 p-4">
             <div className="flex items-center gap-2">
@@ -753,7 +757,7 @@ export function MusicianView({ mediaMode = false }) {
             {isAdmin ? (
               <Button
                 variant="subtle"
-                className="absolute right-3 top-3 z-[2] h-10 w-10 rounded-full border border-ink/10 bg-white/75 px-0 text-ink/55 shadow-sm backdrop-blur hover:border-brass/40 hover:bg-white hover:text-brass dark:border-white/10 dark:bg-black/35 dark:text-white/65 dark:hover:bg-black/55 dark:hover:text-brass"
+                className="absolute right-3 top-3 z-[2] h-10 w-10 rounded-full border border-ink/10 bg-white/75 !px-0 text-ink/55 shadow-sm backdrop-blur hover:border-brass/40 hover:bg-white hover:text-brass dark:border-white/10 dark:bg-black/35 dark:text-white/65 dark:hover:bg-black/55 dark:hover:text-brass"
                 onClick={() => setReplaceTarget(song)}
                 aria-label={`Sustituir ${song.title}`}
                 title="Sustituir canto"
@@ -769,7 +773,7 @@ export function MusicianView({ mediaMode = false }) {
                 <div className="flex min-w-0 items-start gap-3">
                   <SongCoverImage
                     song={song}
-                    wrapperClassName="h-[68px] w-[68px] rounded-2xl border border-white/10 shadow-soft sm:h-20 sm:w-20 lg:h-24 lg:w-24"
+                    wrapperClassName="h-11 w-11 rounded-xl border border-white/10 shadow-soft sm:h-20 sm:w-20 lg:h-24 lg:w-24"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

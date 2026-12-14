@@ -98,6 +98,16 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   });
   const [savedHere, setSavedHere] = useState(false);
   const [undo, setUndo] = useState(null);
+  const editorBody = useRef(null);
+  const jumpTo = section => {
+    const inner = editorBody.current;
+    const body = inner && (getComputedStyle(inner).overflowY === "visible" ? inner.parentElement : inner);
+    const target = body?.querySelector('[data-step="' + section + '"]');
+    if (target) {
+      body.scrollTop += target.getBoundingClientRect().top - body.getBoundingClientRect().top;
+      target.focus({ preventScroll: true });
+    }
+  };
   const [resting, setResting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -222,8 +232,13 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   };
 
   return (
-    <form onSubmit={submit} className="flex max-h-[74vh] flex-col overflow-hidden">
-      <div className="space-y-4 overflow-y-auto pr-1">
+    <form onSubmit={submit} className="schedule-editor flex max-h-[calc(100dvh-8rem)] flex-col overflow-hidden sm:max-h-[calc(100dvh-10rem)]">
+      <div role="group" aria-label="Ir a sección" className="mb-2 grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-ink/5 p-1 dark:bg-white/5">
+        {[["service","Servicio"],["search","Buscar"],["order","Orden · " + schedule.songs.length]].map(([id,label]) =>
+          <button key={id} type="button" className="min-h-10 rounded-lg text-sm font-semibold text-ink hover:bg-white focus-visible:bg-white dark:hover:bg-white/10 dark:focus-visible:bg-white/10" onClick={() => jumpTo(id)}>{label}</button>
+        )}
+      </div>
+      <div ref={editorBody} className="schedule-editor-body min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
         {draft?.data && <div className="rounded-xl bg-brass/10 p-3 text-sm">
           <p className="mb-2">Borrador de esta pestaña · {draft.data.date} · {draft.data.songs?.length} {draft.data.songs?.length === 1 ? "canto" : "cantos"}</p>
           {initialSchedule.id && draft.base !== baseline.current ? <p>El servicio cambió desde este borrador. Revisa la versión actual.</p> :
@@ -236,9 +251,9 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
           }}>Recuperar</Button>}
           <Button variant="subtle" onClick={() => { sessionStorage.removeItem(draftKey); setDraft(null); }}>Descartar borrador</Button>
         </div>}
-        <section className="rounded-2xl border border-ink/10 bg-white p-4">
-          <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-ink/55">Servicio</h3>
-          <div className="grid gap-4 md:grid-cols-2">
+        <section data-step="service" tabIndex={-1} className="rounded-2xl border border-ink/10 bg-white p-3 sm:p-4">
+          <h3 className="mb-3 font-bold text-ink">Datos del servicio</h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 [&>label]:min-w-0">
             <Field label="Fecha">
               <Input type="date" value={schedule.date} onChange={(event) => update("date", event.target.value)} required />
             </Field>
@@ -283,16 +298,15 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
           ) : null}
         </section>
 
-        <section className="rounded-2xl border border-ink/10 bg-white p-4">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-bold">Cantos · {schedule.songs.length}</h3>
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section data-step="search" tabIndex={-1} className="song-picker min-w-0 rounded-2xl border border-ink/10 bg-white p-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold text-ink">Buscar cantos</h3>
             <Button variant={resting ? "primary" : "subtle"} aria-pressed={resting} onClick={() => setResting(!resting)}>Más de 30 días o sin registro</Button>
           </div>
-          <p className="mb-3 text-xs text-ink/65">Intervalos hasta la fecha elegida, incluidas otras programaciones previas.</p>
-          <Field label="Agregar canto">
-            <Input value={songSearch} onChange={(event) => setSongSearch(event.target.value)} placeholder="Buscar por nombre, tema, categoría, tono o comentario" />
-          </Field>
-          <div className="mt-3 max-h-64 overflow-auto rounded-2xl border border-ink/10 bg-stonewash">
+          <p className="mb-3 text-xs text-ink/65">Días desde el uso anterior hasta la fecha elegida.</p>
+          <Input aria-label="Buscar canto" onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} value={songSearch} onChange={(event) => setSongSearch(event.target.value)} placeholder="Nombre, tema, tono o categoría" />
+          <div className="mt-3 max-h-52 overflow-auto lg:max-h-[max(10rem,calc(100dvh-31rem))] rounded-2xl border border-ink/10 bg-stonewash">
             {songResults.map((song) => {
               const alreadyAdded = selectedSongIds.has(song.id);
               const capoText = Number(song.capo || 0) > 0
@@ -304,7 +318,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                   type="button"
                   disabled={alreadyAdded}
                   onClick={() => addSong(song.id)}
-                  className="flex w-full items-center justify-between gap-3 border-b border-ink/10 p-3 text-left last:border-b-0 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="flex w-full items-center justify-between gap-2 border-b border-ink/10 p-3 text-left hover:bg-ink/5 last:border-b-0 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   <span>
                     <span className="block font-semibold text-ink">{song.title}</span>
@@ -319,6 +333,10 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
             {!songResults.length ? <p className="p-3 text-sm text-ink/55">No se encontraron cantos.</p> : null}
           </div>
 
+        </section>
+        <section data-step="order" tabIndex={-1} className="min-w-0 rounded-2xl border border-ink/10 bg-white p-3">
+          <h3 className="font-bold text-ink" aria-live="polite">Orden de cantos · {schedule.songs.length}</h3>
+          {!schedule.songs.length && <p className="mt-3 rounded-xl border border-dashed border-ink/15 p-4 text-sm text-ink/60">Agrega el primer canto desde la búsqueda.</p>}
           <SortableList
             items={schedule.songs || []}
             getId={(song, index) => `${song.songId || song.titleSnapshot}-${index}`}
@@ -326,16 +344,19 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
             className="mt-4 space-y-3"
           >
             {(song, index, dragHandleProps) => (
-              <div className="grid gap-3 rounded-2xl border border-ink/10 bg-stonewash p-3 lg:grid-cols-[48px_48px_minmax(180px,1fr)_minmax(180px,1fr)_112px]">
-                <SortableHandle {...dragHandleProps} />
-                <div className="flex h-11 items-center justify-center rounded-xl bg-ink text-sm font-bold text-white">{index + 1}</div>
-                <Input value={song.titleSnapshot} onChange={(event) => updateSong(index, "titleSnapshot", event.target.value)} />
-                <Input value={song.notes || ""} onChange={(event) => updateSong(index, "notes", event.target.value)} placeholder="Notas del canto" />
-                <div className="flex gap-1">
-                  <Button variant="subtle" className="h-11 w-9 px-0" onClick={() => moveSong(index, -1)} aria-label="Subir"><ArrowUp className="h-4 w-4" /></Button>
-                  <Button variant="subtle" className="h-11 w-9 px-0" onClick={() => moveSong(index, 1)} aria-label="Bajar"><ArrowDown className="h-4 w-4" /></Button>
-                  <Button variant="danger" className="h-11 w-9 px-0" onClick={() => update("songs", schedule.songs.filter((_, currentIndex) => currentIndex !== index))} aria-label="Quitar"><Trash2 className="h-4 w-4" /></Button>
+              <div className="space-y-2 rounded-xl border border-ink/10 bg-stonewash p-2 sm:p-3">
+                <div className="flex flex-wrap items-center gap-1">
+                  <SortableHandle {...dragHandleProps} />
+                  <strong className="px-1 text-sm text-ink">{index + 1}.</strong>
+                  {song.keySnapshot && <span className="rounded-lg bg-ink px-2 py-1 text-sm font-bold text-white">{song.keySnapshot}</span>}
+                  <div className="ml-auto flex gap-1">
+                    <Button disabled={index === 0} variant="subtle" className="h-10 w-10 !p-0" onClick={() => moveSong(index, -1)} aria-label={"Subir " + song.titleSnapshot}><ArrowUp size={16}/></Button>
+                    <Button disabled={index === schedule.songs.length-1} variant="subtle" className="h-10 w-10 !p-0" onClick={() => moveSong(index, 1)} aria-label={"Bajar " + song.titleSnapshot}><ArrowDown size={16}/></Button>
+                    <Button variant="danger" className="h-10 w-10 !p-0" onClick={() => update("songs", schedule.songs.filter((_, i) => i !== index))} aria-label={"Quitar " + song.titleSnapshot}><Trash2 size={16}/></Button>
+                  </div>
                 </div>
+                <Input aria-label={"Título del canto " + (index+1)} className="font-semibold" value={song.titleSnapshot} onChange={event => updateSong(index,"titleSnapshot",event.target.value)} />
+                <Textarea className="!min-h-11 resize-y" rows={song.notes?.length > 44 ? 2 : 1} aria-label={"Notas del canto " + (index+1)} value={song.notes || ""} onChange={event => updateSong(index,"notes",event.target.value)} placeholder="Notas del canto" />
                 {latest.get(song.songId)?.days <= 30 && <div className="col-span-full space-y-2">
                   <p className={"text-sm font-bold " + rotationLabel(latest.get(song.songId))[1]}>{rotationLabel(latest.get(song.songId))[0]} · {latest.get(song.songId).date}</p>
                   <Select aria-label={"Motivo de repetición de " + song.titleSnapshot} value={song.repeatReason || ""} onChange={e => updateSong(index,"repeatReason",e.target.value)}>
@@ -352,6 +373,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
             )}
           </SortableList>
         </section>
+        </div>
 
         <Field label="Notas generales">
           <Textarea value={schedule.generalNotes} onChange={(event) => update("generalNotes", event.target.value)} />
@@ -359,11 +381,11 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
       </div>
 
       {(conflict || saveError) && <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-300">{conflict ? "El servicio cambió durante la edición. Vuelve a abrirlo antes de guardar." : saveError}</p>}
-      <div className="sticky bottom-0 mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-stonewash pt-3">
-        {savedHere && <small className="mr-auto">Borrador en esta pestaña</small>}
+      <div className="mt-2 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-stonewash pt-2 max-sm:[&>button]:px-2">
+        {savedHere && <small className="mr-auto max-sm:w-full max-sm:text-right">Borrador en esta pestaña</small>}
         {undo && <Button variant="subtle" onClick={() => { setSchedule(s => ({...s,songs:undo})); setUndo(null); }}>Deshacer</Button>}
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-        <Button type="submit" isLoading={saving} disabled={Boolean(conflict || draft)}>Guardar programación</Button>
+        <Button type="submit" isLoading={saving} disabled={Boolean(conflict || draft)} aria-label="Guardar programación">Guardar<span className="hidden sm:inline">programación</span></Button>
       </div>
     </form>
   );
