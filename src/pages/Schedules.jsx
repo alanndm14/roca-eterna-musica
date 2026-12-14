@@ -1,5 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useRef } from "react";
+import { previousUses, rotationLabel } from "../services/planning";
+import { getSongThemeKeys, isChristmasSong } from "../services/rotationStats";
 import { pdf } from "@react-pdf/renderer";
 import { ArrowDown, ArrowUp, CalendarDays, CheckCircle2, ClipboardCheck, Copy, Download, Edit3, Eye, FileText, Music2, Plus, Printer, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/Button";
@@ -87,13 +90,38 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   const [leaderChoice, setLeaderChoice] = useState(initialLeaderChoice);
   const [manualLeader, setManualLeader] = useState(initialLeaderChoice === "Otro" ? initialSchedule?.leader || "" : "");
   const [songSearch, setSongSearch] = useState("");
+  const { profile } = useAuth();
+  const draftKey = "roca:plan:" + (profile?.uid || profile?.email || "demo") + ":" + (initialSchedule.id || "new");
+  const initial = useRef(schedule);
+  const [draft, setDraft] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(draftKey)); } catch { return null; }
+  });
+  const [savedHere, setSavedHere] = useState(false);
+  const [undo, setUndo] = useState(null);
+  const [resting, setResting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const latest = useMemo(() => previousUses(schedules, schedule), [schedules, schedule.date, schedule.id]);
+  const baseline = useRef(JSON.stringify(initialSchedule));
+  const conflict = initialSchedule.id && baseline.current !== JSON.stringify(schedules.find(s => s.id === initialSchedule.id));
+  useEffect(() => {
+    if (schedule === initial.current || draft || saving) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ data: schedule, base: baseline.current }));
+      setSavedHere(true);
+    } catch { setSavedHere(false); }
+  }, [schedule, draft, draftKey, saving]);
   const service = getService(schedule.serviceType);
   const wrongDay = schedule.date && service.weekday !== null && dateWeekday(schedule.date) !== service.weekday;
   const selectedSongIds = new Set((schedule.songs || []).map((song) => song.songId).filter(Boolean));
   const songResults = useMemo(() => {
     const term = normalizeSearchText(songSearch);
-    if (!term) return songs.slice(0, 10);
-    return songs.filter((song) => {
+    const choices = resting ? songs.filter(song => !selectedSongIds.has(song.id) &&
+      (!isChristmasSong(song) || schedule.date?.slice(5,7) === "12" || term) &&
+      (latest.get(song.id)?.days ?? Infinity) > 30)
+      .sort((a,b) => (latest.get(b.id)?.days ?? Infinity) - (latest.get(a.id)?.days ?? Infinity)) : songs;
+    if (!term) return choices.slice(0, 10);
+    return choices.filter((song) => {
       const songText = [
         song.title,
         song.artistOrSource,
@@ -102,13 +130,24 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
         ...(song.otherThemes || []),
         song.mainKey,
         song.keyWithCapo,
-        song.internalNotes
+        song.internalNotes, song.lyricsText, song.pdfSearchText, song.pdfOcrText, song.pdfText, ...(song.lyricsSections || []).map(s => s.text)
       ].join(" ");
       return normalizeSearchText(songText).includes(term);
     }).slice(0, 12);
-  }, [songSearch, songs]);
+  }, [songSearch, songs, resting, latest, schedule.songs, schedule.date]);
 
-  const update = (field, value) => setSchedule((current) => ({ ...current, [field]: value }));
+  const update = (field, value) => {
+    if (field === "songs") setUndo(schedule.songs);
+    setSchedule(current => ({ ...current, [field]: value }));
+  };
+  const optionsFor = entry => {
+    const original = songs.find(s => s.id === entry.songId);
+    if (!original) return [];
+    const keys = getSongThemeKeys(original);
+    return songs.filter(s => !selectedSongIds.has(s.id) && (latest.get(s.id)?.days ?? Infinity) > 30 &&
+      (isChristmasSong(original) || !isChristmasSong(s)) && [...getSongThemeKeys(s)].some(k => keys.has(k)))
+      .sort((a,b) => (latest.get(b.id)?.days ?? Infinity) - (latest.get(a.id)?.days ?? Infinity)).slice(0,3);
+  };
 
   const updateLeader = (value) => {
     setLeaderChoice(value);
@@ -165,23 +204,38 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
     update("songs", next);
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     if (!schedule.date) return;
     const nextService = getService(schedule.serviceType);
     const special = Boolean(nextService.special || nextService.value === "especial");
     const label = special ? schedule.serviceLabel || "Servicio especial" : nextService.label;
-    onSubmit({
-      ...schedule,
-      serviceLabel: label,
-      type: label,
-      time: special ? schedule.time : nextService.time
-    });
+    if (saving || conflict || draft) return;
+    setSaving(true);
+    try {
+      await onSubmit({ ...schedule, serviceLabel: label, type: label, time: special ? schedule.time : nextService.time });
+      sessionStorage.removeItem(draftKey);
+    } catch {
+      setSaving(false);
+      setSaveError("No se pudo confirmar el guardado. Revisa la conexión antes de reintentar.");
+    }
   };
 
   return (
     <form onSubmit={submit} className="flex max-h-[74vh] flex-col overflow-hidden">
       <div className="space-y-4 overflow-y-auto pr-1">
+        {draft?.data && <div className="rounded-xl bg-brass/10 p-3 text-sm">
+          <p className="mb-2">Borrador de esta pestaña · {draft.data.date} · {draft.data.songs?.length} {draft.data.songs?.length === 1 ? "canto" : "cantos"}</p>
+          {initialSchedule.id && draft.base !== baseline.current ? <p>El servicio cambió desde este borrador. Revisa la versión actual.</p> :
+          <Button variant="secondary" onClick={() => {
+            setSchedule(draft.data);
+            const leader = draft.data.leader || "";
+            setLeaderChoice(leader && !worshipLeaders.includes(leader) ? "Otro" : leader);
+            setManualLeader(worshipLeaders.includes(leader) ? "" : leader);
+            setDraft(null);
+          }}>Recuperar</Button>}
+          <Button variant="subtle" onClick={() => { sessionStorage.removeItem(draftKey); setDraft(null); }}>Descartar borrador</Button>
+        </div>}
         <section className="rounded-2xl border border-ink/10 bg-white p-4">
           <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-ink/55">Servicio</h3>
           <div className="grid gap-4 md:grid-cols-2">
@@ -230,7 +284,11 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
         </section>
 
         <section className="rounded-2xl border border-ink/10 bg-white p-4">
-          <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-ink/55">Cantos</h3>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold">Cantos · {schedule.songs.length}</h3>
+            <Button variant={resting ? "primary" : "subtle"} aria-pressed={resting} onClick={() => setResting(!resting)}>Más de 30 días o sin registro</Button>
+          </div>
+          <p className="mb-3 text-xs text-ink/65">Intervalos hasta la fecha elegida, incluidas otras programaciones previas.</p>
           <Field label="Agregar canto">
             <Input value={songSearch} onChange={(event) => setSongSearch(event.target.value)} placeholder="Buscar por nombre, tema, categoría, tono o comentario" />
           </Field>
@@ -250,6 +308,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                 >
                   <span>
                     <span className="block font-semibold text-ink">{song.title}</span>
+                    {schedule.date && <span className={"block text-xs font-bold " + rotationLabel(latest.get(song.id))[1]}>{rotationLabel(latest.get(song.id))[0]}</span>}
                     <span className="text-xs text-ink/55">{song.mainTheme || "Sin tema"} · {capoText}</span>
                     {getOutstandingSongFollowUps(song.id, schedules, schedule).length ? <span className="mt-1 block text-xs font-bold text-amber-700 dark:text-amber-300">Tiene un pendiente del uso anterior</span> : null}
                   </span>
@@ -277,6 +336,18 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                   <Button variant="subtle" className="h-11 w-9 px-0" onClick={() => moveSong(index, 1)} aria-label="Bajar"><ArrowDown className="h-4 w-4" /></Button>
                   <Button variant="danger" className="h-11 w-9 px-0" onClick={() => update("songs", schedule.songs.filter((_, currentIndex) => currentIndex !== index))} aria-label="Quitar"><Trash2 className="h-4 w-4" /></Button>
                 </div>
+                {latest.get(song.songId)?.days <= 30 && <div className="col-span-full space-y-2">
+                  <p className={"text-sm font-bold " + rotationLabel(latest.get(song.songId))[1]}>{rotationLabel(latest.get(song.songId))[0]} · {latest.get(song.songId).date}</p>
+                  <Select aria-label={"Motivo de repetición de " + song.titleSnapshot} value={song.repeatReason || ""} onChange={e => updateSong(index,"repeatReason",e.target.value)}>
+                    <option value="">Motivo de repetición (opcional)</option>
+                    {["Predicación","Aprendizaje","Petición pastoral","Continuidad de serie","Evento especial","Otro"].map(reason => <option key={reason}>{reason}</option>)}
+                  </Select>
+                  <details><summary className="cursor-pointer text-sm font-semibold">Alternativas del mismo tema</summary>
+                    {optionsFor(song).length ? optionsFor(song).map(s => <Button key={s.id} variant="secondary" onClick={() => update("songs",schedule.songs.map((entry,i) => i !== index ? entry : {
+                      songId:s.id, titleSnapshot:s.title, keySnapshot:s.keyWithCapo || s.mainKey || "", notes:s.internalNotes || "", pdfUrl:s.pdfPreviewUrl || s.pdfUrl || s.drivePdfUrl || s.chordsUrl || ""
+                    }))}>Usar {s.title} · {rotationLabel(latest.get(s.id))[0]}</Button>) : <p className="text-sm">Sin alternativas con más de 30 días de descanso.</p>}
+                  </details>
+                </div>}
               </div>
             )}
           </SortableList>
@@ -287,9 +358,12 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
         </Field>
       </div>
 
-      <div className="sticky bottom-0 mt-4 flex justify-end gap-3 border-t border-ink/10 bg-stonewash pt-4">
+      {(conflict || saveError) && <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-300">{conflict ? "El servicio cambió durante la edición. Vuelve a abrirlo antes de guardar." : saveError}</p>}
+      <div className="sticky bottom-0 mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-stonewash pt-3">
+        {savedHere && <small className="mr-auto">Borrador en esta pestaña</small>}
+        {undo && <Button variant="subtle" onClick={() => { setSchedule(s => ({...s,songs:undo})); setUndo(null); }}>Deshacer</Button>}
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-        <Button type="submit">Guardar programación</Button>
+        <Button type="submit" isLoading={saving} disabled={Boolean(conflict || draft)}>Guardar programación</Button>
       </div>
     </form>
   );

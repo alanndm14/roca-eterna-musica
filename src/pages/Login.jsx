@@ -125,16 +125,16 @@ export function Login() {
               event.currentTarget.style.display = "none";
             }}
             alt={logoAlt}
-            className={`h-44 w-44 rounded-3xl object-contain p-3 shadow-2xl md:h-56 md:w-56 ${effectiveTheme === "dark" ? "bg-zinc-950" : "bg-white"}`}
+            className={`h-28 w-28 rounded-3xl object-contain p-3 shadow-2xl md:h-44 md:w-44 ${effectiveTheme === "dark" ? "bg-zinc-950" : "bg-white"}`}
           />
           <h1 className="mt-8 text-4xl font-bold leading-tight tracking-normal md:text-6xl">
             Roca Eterna Música
           </h1>
           <p className="mt-5 max-w-lg text-lg leading-8 text-white/72">
-            Organización del ministerio de música de Roca Eterna.
+            Consulta los cantos, prepara tu ensayo y revisa el próximo servicio.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Button variant="light" onClick={signInWithGoogle}>
+            <Button variant="light" className="min-h-12 min-w-56 !bg-white !text-zinc-950 shadow-lg" onClick={signInWithGoogle}>
               <FcGoogle className="h-5 w-5" aria-hidden="true" />
               Entrar con Google
             </Button>

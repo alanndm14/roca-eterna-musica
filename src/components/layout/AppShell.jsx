@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Bell, CalendarDays, CheckCheck, Music2, PanelLeftClose, PanelLeftOpen, RefreshCw, Sparkles } from "lucide-react";
 import { appDarkLogo, appLogo, fallbackAppLogo } from "../../assets/logo";
 import { useAuth } from "../../hooks/useAuth";
+import { QuickFind } from "./QuickFind";
 import { useMusicData } from "../../hooks/useMusicData";
 import { getEffectiveThemeMode, getInstitutionalLogo } from "../../services/songUtils";
 import { enablePushNotificationsForUser, saveLastBackgroundPush, subscribeForegroundPushMessages } from "../../services/pushNotifications";
@@ -758,6 +759,7 @@ export function AppShell() {
               </div>
             </div>
             <div className="flex shrink-0 items-center justify-end gap-2 max-sm:w-full">
+              <QuickFind songs={songs} profile={profile} />
               {useLocal ? (
                 <span className="hidden rounded-full bg-brass/12 px-3 py-1 text-xs font-semibold text-brass sm:inline-flex">
                   Modo demo

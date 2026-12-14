@@ -26,7 +26,7 @@ import {
 import { isPlannedSpecial } from "../services/plannedSong";
 import { SongForm } from "./Songs";
 import { shouldShowMusicalKeyForUser } from "../services/memberPresentation";
-import { downloadSongLyricsPdf } from "../services/lyricsPdf";
+import { downloadSongLyricsPdf, downloadProjection } from "../services/lyricsPdf";
 
 function InfoRow({ label, value }) {
   return (
@@ -288,7 +288,9 @@ export function SongDetail() {
 
           {lyricsSections.length ? (
             <Card>
-              <h3 className="text-lg font-bold text-ink">Letra manual opcional</h3>
+              <h3 className="text-lg font-bold text-ink">Letra por secciones</h3>
+              <Button className="mt-3" variant="secondary" onClick={() => downloadProjection(song)}>Descargar láminas PDF · 16:9</Button>
+              <p className="mt-2 text-xs text-ink/65">Se respeta el orden de las secciones. Revisa los cortes antes de proyectar.</p>
               <div className="mt-4 space-y-4">
                 {lyricsSections.map((section, index) => (
                   <div key={`${section.type}-${index}`} className="rounded-2xl bg-ink/5 p-4">

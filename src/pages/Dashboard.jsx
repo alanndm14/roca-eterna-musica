@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Listen } from "../components/ui/Listen";
 import { BellRing, CalendarPlus, Clock, ExternalLink, FileClock, ListPlus, Music2, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -338,6 +339,8 @@ export function Dashboard() {
               <p className="mt-5 max-w-3xl text-sm leading-6 text-white/62">No hay programación próxima registrada.</p>
             ) : null}
             <div className="mt-6 flex flex-wrap gap-3" onClick={(event) => event.stopPropagation()}>
+              {upcoming && <Link className="inline-flex items-center rounded-xl bg-white/15 px-4 py-3 text-sm font-bold" to={(canEdit ? "/musicos" : "/servicios") + "?schedule=" + encodeURIComponent(upcoming.id)}>Preparar servicio</Link>}
+              <Listen songs={upcomingSongs} />
               {canEdit ? (
                 <Link to="/repertorio">
                   <Button variant="light">
@@ -349,7 +352,7 @@ export function Dashboard() {
               <Link to={canEdit ? "/programacion" : "/servicios"}>
                 <Button variant="darkSubtle">
                   <CalendarPlus className="h-4 w-4" />
-                  {canEdit ? "Nueva programación" : "Ver próximo servicio"}
+                  {canEdit ? "Nueva programación" : "Todos los servicios"}
                 </Button>
               </Link>
             </div>

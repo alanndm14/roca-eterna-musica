@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { Listen } from "../components/ui/Listen";
 import { pdf } from "@react-pdf/renderer";
 import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, ChevronLeft, ChevronRight, Download, ExternalLink, Eye, FileStack, FileText, Headphones, Maximize2, Minimize2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/Button";
@@ -319,6 +320,33 @@ export function MusicianView({ mediaMode = false }) {
     [selectedSchedule, songs, settings.keyPreference]
   );
   const activePdfSong = serviceSongs[activePdfIndex] || serviceSongs[0];
+  useEffect(() => {
+    if (!showServicePdfs) return;
+    const change = event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.("select,input,textarea,[contenteditable]")) return;
+      const step = ["ArrowRight","PageDown"].includes(event.key) ? 1 : ["ArrowLeft","PageUp"].includes(event.key) ? -1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      setActivePdfIndex(i => Math.max(0, Math.min(serviceSongs.length - 1, i + step)));
+    };
+    window.addEventListener("keydown", change);
+    return () => window.removeEventListener("keydown", change);
+  }, [showServicePdfs, serviceSongs.length]);
+  useEffect(() => {
+    if (!focusMode || !navigator.wakeLock) return;
+    let lock, disposed = false;
+    const keepAwake = async () => {
+      if (document.hidden || (lock && !lock.released)) return;
+      try {
+        const next = await navigator.wakeLock.request("screen");
+        if (disposed) await next.release();
+        else lock = next;
+      } catch { /* El sistema puede limitar esta función por batería. */ }
+    };
+    keepAwake();
+    document.addEventListener("visibilitychange", keepAwake);
+    return () => { disposed = true; document.removeEventListener("visibilitychange", keepAwake); lock?.release().catch(() => {}); };
+  }, [focusMode]);
   const selectedIsSpecial = selectedSchedule ? isSpecialService(selectedSchedule) : false;
   const scheduledProgramSongs = useMemo(() => getScheduledSongOptions(selectedSchedule, songs), [selectedSchedule, songs]);
   const specialProgramExists = normalizeSpecialProgramItems(selectedSchedule?.specialProgram || []).length > 0;
@@ -582,6 +610,7 @@ export function MusicianView({ mediaMode = false }) {
             <Button variant="darkSubtle" onClick={() => selectPickerDate(today)}>
               Hoy
             </Button>
+            <Listen songs={serviceSongs} />
             {focusMode ? (
               <Button variant="light" onClick={exitFocusMode}>
                 <Minimize2 className="h-4 w-4" />
@@ -839,7 +868,8 @@ export function MusicianView({ mediaMode = false }) {
         <div className="flex min-h-0 flex-1 flex-col gap-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="font-bold text-ink">{activePdfSong?.index}. {activePdfSong?.title}</p>
+              <p aria-live="polite" className="font-bold text-ink">{activePdfSong?.index}. {activePdfSong?.title}</p>
+              <p className="text-xs font-semibold text-ink/65">{serviceSongs[activePdfIndex + 1] ? "Sigue · " + serviceSongs[activePdfIndex + 1].title : "Último canto"} · ← → para cambiar</p>
               <p className="text-sm text-ink/55">{getServiceDisplayLabel(selectedSchedule)} · {formatDate(selectedSchedule?.date)}</p>
             </div>
             <div className="flex flex-wrap gap-2">

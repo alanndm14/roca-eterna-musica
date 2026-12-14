@@ -462,7 +462,7 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
           </Field>
         </Section>
 
-        <Section title="Letra manual opcional">
+        <Section title="Letra por secciones">
           {!showLyrics ? (
             <Button variant="subtle" onClick={addLyricsSection}>
               <Plus className="h-4 w-4" />
@@ -471,7 +471,7 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-ink/55">Solo usa esta sección si no quieres depender únicamente del PDF.</p>
+                <p className="text-sm text-ink/55">Esta letra tendrá prioridad en el PDF de letras y las láminas. Separa diapositivas con una línea vacía.</p>
                 <Button variant="subtle" onClick={() => update("lyricsSections", [...(song.lyricsSections || []), { type: "verso", text: "" }])}>
                   <Plus className="h-4 w-4" />
                   Sección
@@ -660,11 +660,27 @@ export function Songs() {
   };
   const clearFilters = () => setFilters(clearFilterValues);
 
+  const favKey = "roca:fav:" + (profile?.uid || profile?.email || "demo");
+  const [favorites, setFavorites] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(favKey) || "[]")); } catch { return new Set(); }
+  });
+  const [onlyFav, setOnlyFav] = useState(false);
+  const favoriteButton = id => <button type="button" className="p-2 text-xl text-brass" aria-pressed={favorites.has(id)}
+    aria-label={favorites.has(id) ? "Quitar de favoritos" : "Agregar a favoritos"} onClick={e => {
+      e.stopPropagation();
+      const next = new Set(favorites);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      setFavorites(next);
+      try { localStorage.setItem(favKey, JSON.stringify([...next])); } catch { /* Sólo en memoria */ }
+    }}>{favorites.has(id) ? "★" : "☆"}</button>;
+  const [order, setOrder] = useState("default");
+  const [compact, setCompact] = useState(false);
   const filteredSongs = useMemo(
     () =>
       songs.filter((song) => {
+        if (onlyFav && !favorites.has(song.id)) return false;
         const searchText = isViewer
-          ? [song.title, song.pdfSearchText, song.pdfOcrText, song.pdfText, song.lyricsText, ...(song.pdfSearchTokens || [])].join(" ")
+          ? [song.title, song.artistOrSource, song.mainTheme, ...(song.otherThemes || []), song.pdfSearchText, song.pdfOcrText, song.pdfText, song.lyricsText, ...(song.pdfSearchTokens || [])].join(" ")
           : [
               song.title,
               song.artistOrSource,
@@ -675,10 +691,10 @@ export function Songs() {
               song.mainKey,
               song.keyWithCapo,
               song.internalNotes,
-              song.pdfSearchText,
+              song.pdfSearchText, song.pdfOcrText, song.pdfText, song.lyricsText,
               ...(song.pdfSearchTokens || [])
             ].join(" ");
-        const matchesQuery = !filters.query || normalizeSearchText(searchText).includes(normalizeSearchText(filters.query));
+        const matchesQuery = !filters.query || normalizeSearchText([searchText, ...(song.lyricsSections || []).map(s => s.text)].join(" ")).includes(normalizeSearchText(filters.query));
         const matchesCategory = !filters.category || song.category === filters.category;
         const matchesMainTheme = !filters.mainTheme || song.mainTheme === filters.mainTheme;
         const matchesOtherTheme = !filters.otherTheme || (song.otherThemes || []).includes(filters.otherTheme) || (song.tags || []).includes(filters.otherTheme);
@@ -721,8 +737,14 @@ export function Songs() {
           || (filters.smartPreset === "repeated" && usageCount >= 2);
         if (isViewer) return matchesQuery && matchesArtist;
         return matchesQuery && matchesCategory && matchesMainTheme && matchesOtherTheme && matchesKey && matchesCapo && matchesMusic && matchesKeynote && matchesPdf && matchesSung && matchesFormat && matchesKeyChange && matchesArtist && matchesHistory && matchesLocalPdf && matchesYoutube && matchesSpotify && matchesDriveLink && matchesExternalPdf && matchesMissingLinks && matchesSmartPreset;
+      }).sort((a,b) => {
+        if (order === "default") return 0;
+        const x = realUsageBySong.get(a.id), y = realUsageBySong.get(b.id);
+        const diff = order === "uses" ? (x?.count || 0) - (y?.count || 0) :
+          (order === "recent" ? -1 : 1) * (x?.lastDate || "").localeCompare(y?.lastDate || "");
+        return diff || a.title.localeCompare(b.title, "es");
       }),
-    [filters, isViewer, realUsageBySong, songs]
+    [filters, isViewer, realUsageBySong, songs, order, favorites, onlyFav]
   );
 
   const handleDelete = async (song) => {
@@ -1030,7 +1052,15 @@ export function Songs() {
               </button>
             ) : null}
           </div>
-          {!isViewer ? <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant={onlyFav ? "primary" : "secondary"} aria-pressed={onlyFav} onClick={() => setOnlyFav(!onlyFav)}>★ Favoritos · {favorites.size}</Button>
+            <Select aria-label="Orden del repertorio" value={order} onChange={e => setOrder(e.target.value)}>
+              <option value="default">Orden habitual</option><option value="old">Más tiempo sin cantar</option>
+              <option value="recent">Más recientes</option><option value="uses">Menos cantados</option>
+            </Select>
+            <Button variant="secondary" aria-pressed={compact} onClick={() => setCompact(!compact)}>{compact ? "Volver a vista completa" : "Vista compacta"}</Button>
+          </div>
+          {!isViewer && !compact ? <div className="flex flex-wrap gap-2">
             <Button variant={viewMode === "cards" ? "primary" : "secondary"} onClick={() => { setViewMode("cards"); localStorage.setItem("roca-eterna-song-view-mode", "cards"); }}>Tarjetas</Button>
             <Button variant={viewMode === "list" ? "primary" : "secondary"} onClick={() => { setViewMode("list"); localStorage.setItem("roca-eterna-song-view-mode", "list"); }}>Lista</Button>
             <Button variant="secondary" onClick={clearSmartRouteFilter}>Limpiar filtros</Button>
@@ -1060,7 +1090,15 @@ export function Songs() {
         </Card>
       ) : null}
 
-      {filteredSongs.length && viewMode === "list" && !isViewer ? (
+      {filteredSongs.length && compact ? (
+        <div className="divide-y divide-ink/10 overflow-hidden rounded-2xl border border-ink/10 bg-white">
+          {filteredSongs.map(song => <button type="button" key={song.id} onClick={() => navigate("/repertorio/" + song.id)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-brass/10">
+            <SongCoverImage song={song} wrapperClassName="h-11 w-11 shrink-0 rounded-xl"/>
+            <div className="min-w-0 flex-1"><strong className="block truncate">{song.title}</strong><SongLastSung date={realUsageBySong.get(song.id)?.lastDate} today={historyToday}/></div>
+            {!isViewer && <strong>{song.keyWithCapo || song.mainKey}</strong>}
+          </button>)}
+        </div>
+      ) : filteredSongs.length && viewMode === "list" && !isViewer ? (
         <Card className="p-0">
           <div className="overflow-x-auto">
             <table className="min-w-[980px] w-full text-left text-sm">
@@ -1151,7 +1189,7 @@ export function Songs() {
             return (
               <Card
                 key={song.id}
-                delay={index * 0.02}
+                delay={Math.min(index, 8) * 0.02}
                 className="flex cursor-pointer flex-col transition hover:border-brass/35"
                 style={songCoverAccentStyle(song)}
                 onClick={() => navigate(`/repertorio/${song.id}`)}
@@ -1186,7 +1224,7 @@ export function Songs() {
                       )}
                     </div>
                   </div>
-                  {!isViewer ? <span className="rounded-xl bg-ink px-3 py-1 text-sm font-bold text-white">{song.mainKey || "--"}</span> : null}
+                  <div className="flex shrink-0 items-center">{favoriteButton(song.id)}{!isViewer ? <span className="rounded-xl bg-ink px-3 py-1 text-sm font-bold text-white">{song.mainKey || "--"}</span> : null}</div>
                 </div>
                 <div className="mt-3"><SongLastSung date={realUsageBySong.get(song.id)?.lastDate} today={historyToday} /></div>
                 <SearchMatchStrip matches={matchLabels} />
@@ -1201,7 +1239,7 @@ export function Songs() {
                   <ReviewBadge label="Música" value={song.musicReviewStatus} />
                 </div>
                 <p className="mt-4 rounded-2xl bg-ink/5 p-3 text-sm font-semibold text-ink">{toneSummary(song)}</p>
-                <p className="mt-4 line-clamp-2 text-sm leading-6 text-ink/58">{song.internalNotes || "Sin comentarios."}</p></> : null}
+                {song.internalNotes && <p className="mt-4 line-clamp-2 text-sm leading-6 text-ink/58">{song.internalNotes}</p>}</> : null}
                 <div className="mt-4 flex flex-wrap gap-2">
                   {pdfUrl ? <a onClick={(event) => event.stopPropagation()} className="inline-flex items-center gap-1 rounded-xl bg-brass/12 px-3 py-2 text-xs font-bold text-brass" href={pdfUrl} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />PDF</a> : null}
                   <SongExternalLinks youtubeUrl={youtubeUrl} spotifyUrl={spotifyUrl} songTitle={song.title} onClick={(event) => event.stopPropagation()} />

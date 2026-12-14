@@ -9,7 +9,7 @@ import { formatDate, getScheduleStartDate, todayString } from "../../services/da
 import { formatSongLastSung } from "../../services/songHistory";
 import { findIndexedTextMatches } from "../../services/songScoring";
 import { calendarDaysBetween, getRotationServiceLabel, hasKeynoteReady, shortRepeatDays } from "../../services/rotationStats";
-import { normalizeSearchText, normalizeThemeName } from "../../services/songUtils";
+import { normalizeSearchText, normalizeThemeName, canonicalThemeKey } from "../../services/songUtils";
 
 const rowLimit = 6;
 const countLabel = (value, singular, plural = `${singular}s`) => `${value} ${value === 1 ? singular : plural}`;
@@ -102,10 +102,11 @@ function RepeatsList({ title, repeats, emptyText }) {
       <h4 className="font-bold text-ink">{title} · {repeats.length}</h4>
       {repeats.length ? (
         <ul className="mt-2 divide-y divide-ink/10">
-          {(expanded ? repeats : repeats.slice(0, rowLimit)).map(({ song, previous, current, days }) => (
+          {(expanded ? repeats : repeats.slice(0, rowLimit)).map(({ song, previous, current, days, reason }) => (
             <li key={`${song.id}-${current.id || scheduleLabel(current)}`} className="py-2 text-sm">
               <Link className={songLinkClass} to={songPath(song)}>{song.title}</Link>
               {days ? <span className="ml-2 font-semibold text-ink/60">{countLabel(days, "día")} entre usos</span> : null}
+              {reason && <span className="ml-2 font-bold text-brass">{reason}</span>}
               <p className="mt-1 text-xs leading-5 text-ink/65">
                 <Link className="hover:underline" to={schedulePath(previous)}>{scheduleLabel(previous)}</Link>
                 {" → "}
@@ -120,13 +121,13 @@ function RepeatsList({ title, repeats, emptyText }) {
   );
 }
 
-function ThemeOptions({ themes, onSelectTheme, themeFilter }) {
+function ThemeOptions({ themes, onSelectTheme, themeFilter, includeSecondary }) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? themes : themes.slice(0, rowLimit);
   return (
     <Card>
       <h3 className="text-lg font-bold text-ink">Dónde ampliar o retomar el repertorio</h3>
-      <p className="mt-1 text-sm text-ink/65">Cada canto cuenta una vez por servicio y se agrupa por su tema principal. Los cantos con Keynote listo que quedaron sin uso son opciones para retomar.</p>
+      <p className="mt-1 text-sm text-ink/65">{includeSecondary ? "Un canto puede aparecer en varios temas. Cada uso cuenta una vez por tema y servicio." : "Cada canto cuenta una vez por servicio y se agrupa por su tema principal."} Los cantos con Keynote listo que quedaron sin uso son opciones para retomar.</p>
       {visible.length ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((theme) => (
@@ -189,6 +190,31 @@ export function RotationPanel({ summary, now, themeFilter, onSelectTheme, nextSc
   const mostUsed = rows.filter(({ count }) => count > 0)
     .sort((a, b) => b.count - a.count || a.song.title.localeCompare(b.song.title, "es"));
   const leastUsed = [...mostUsed].reverse();
+  const [query, setQuery] = useState("");
+  const [allRows, setAllRows] = useState(false);
+  const [includeSecondary, setIncludeSecondary] = useState(false);
+  const expandedThemes = useMemo(() => {
+    const byTheme = new Map();
+    for (const {song,count} of rows) {
+      const labels = new Map();
+      for (const name of [song.mainTheme,...(song.otherThemes || []),...(song.tags || [])]) {
+        if (name?.trim()) labels.set(canonicalThemeKey(name), normalizeThemeName(name));
+      }
+      if (!labels.size) labels.set("", "Sin tema");
+      for (const [key,label] of labels) {
+        const t = byTheme.get(key) || {key,label,total:0,uses:0,used:0,ready:0,unusedReady:0};
+        t.total++;
+        t.uses += count;
+        if (count) t.used++;
+        if (hasKeynoteReady(song)) { t.ready++; if (!count) t.unusedReady++; }
+        byTheme.set(key,t);
+      }
+    }
+    return [...byTheme.values()].sort((a,b) => b.uses-a.uses);
+  },[rows]);
+  const heatRows = [...mostUsed, ...rows.filter(row => !row.count)].filter(row => normalizeSearchText(row.song.title).includes(normalizeSearchText(query)));
+  const { monthly, monthKeys, monthlyRepeats } = summary;
+  const topUses = mostUsed.slice(0,5).reduce((sum,row) => sum + row.count, 0);
   const unused = rows.filter(({ count }) => count === 0)
     .sort((a, b) => Number(hasKeynoteReady(b.song)) - Number(hasKeynoteReady(a.song)) || a.song.title.localeCompare(b.song.title, "es"));
   const days = medianDays?.toLocaleString("es-MX", { maximumFractionDigits: 1 });
@@ -211,14 +237,36 @@ export function RotationPanel({ summary, now, themeFilter, onSelectTheme, nextSc
       <p className="text-sm text-ink/65">Los conteos usan los cantos de las programaciones de servicios ya pasados. La última vez en el historial considera todos los servicios registrados.</p>
       {unresolvedCount > 0 ? <p className="text-sm text-ink/65">{unresolvedCount} {unresolvedCount === 1 ? "entrada sin vínculo claro" : "entradas sin vínculo claro"} con el repertorio en los servicios del periodo. Sus usos quedan fuera de los conteos.</p> : null}
       <Card>
+        <h3 className="text-lg font-bold">Rotación por mes</h3>
+        <div className="my-3 grid gap-3 text-sm sm:grid-cols-3">
+          <p>Cobertura <strong>{rows.length ? Math.round(100*distinct/rows.length) + "%" : "—"}</strong></p>
+          <p>Los cinco más cantados suman <strong>{uses ? Math.round(100*topUses/uses) + "%" : "—"}</strong> de los usos</p>
+          <p>Con motivo registrado <strong>{monthlyRepeats.filter(r => r.reason).length} de {monthlyRepeats.length}</strong> repeticiones en 30 días o menos</p>
+        </div>
+        <Input placeholder="Buscar un canto en el mapa" aria-label="Buscar un canto en el mapa" value={query} onChange={e => setQuery(e.target.value)} />
+        <p className="my-2 text-xs text-ink/65">Usos por mes con servicios registrados. El tono más intenso indica tres o más usos. Un guion indica cero.</p>
+        <div className="max-h-96 overflow-auto">
+          <table className="w-full text-sm"><thead className="sticky top-0 z-10 bg-white"><tr><th className="text-left">Canto</th>{monthKeys.map(m => <th className="p-2" key={m}>{m.slice(5)}/{m.slice(2,4)}</th>)}</tr></thead>
+            <tbody>{heatRows.slice(0,allRows ? undefined : 10).map(({song}) => <tr key={song.id}>
+              <th className="sticky left-0 max-w-44 truncate bg-white p-2 text-left"><Link to={songPath(song)}>{song.title}</Link></th>
+              {monthKeys.map(m => { const n=monthly.get(song.id)?.[m] || 0;
+                return <td key={m} title={song.title+" · "+m+" · "+n} className="p-1 text-center"><span className={"block rounded-md p-2 "+(n>=3?"bg-amber-800 text-white":n===2?"bg-amber-300 text-zinc-950":n?"bg-amber-100 text-zinc-950":"bg-ink/5")}>{n || "—"}</span></td>;
+              })}</tr>)}</tbody>
+          </table>
+        </div>
+        {heatRows.length > 10 && <Button variant="subtle" onClick={() => setAllRows(!allRows)}>{allRows ? "Mostrar menos" : "Ver todos (" + heatRows.length + ")"}</Button>}
+      </Card>
+      <Card>
         <h3 className="text-lg font-bold text-ink">Repeticiones cercanas</h3>
         <p className="mt-1 text-sm text-ink/65">Revisa el contexto. Una repetición puede encajar con la prédica, el estreno de un canto o una fecha especial.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <RepeatsList title={`En ${shortRepeatDays} días o menos`} repeats={shortRepeats} emptyText="Sin repeticiones cercanas entre fechas distintas." />
           <RepeatsList title="En servicios del mismo día" repeats={sameDay} emptyText="Sin repeticiones el mismo día." />
+          <RepeatsList title="Entre 8 y 30 días" repeats={monthlyRepeats.filter(r => r.days > shortRepeatDays).reverse()} emptyText="Sin repeticiones en este intervalo." />
         </div>
       </Card>
-      <ThemeOptions themes={themes} onSelectTheme={selectTheme} themeFilter={themeFilter} />
+      <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={includeSecondary} onChange={e => setIncludeSecondary(e.target.checked)}/>Incluir temas secundarios y etiquetas en el balance</label>
+      <ThemeOptions themes={includeSecondary ? expandedThemes : themes} includeSecondary={includeSecondary} onSelectTheme={selectTheme} themeFilter={themeFilter} />
       <div className="grid gap-4 lg:grid-cols-3">
         <RankedSongs title="Más usados" rows={mostUsed} now={now} emptyText="Sin usos registrados en el periodo." />
         <RankedSongs title="Menos usados" rows={leastUsed} now={now} emptyText="Sin usos registrados en el periodo." />

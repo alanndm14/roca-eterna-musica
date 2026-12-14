@@ -1,5 +1,6 @@
 import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { downloadBlob } from "./mergeServicePdfs";
+import { lyricSlides } from "./planning";
 
 const styles = StyleSheet.create({
   page: {
@@ -52,6 +53,8 @@ function getSongPdfIndexedText(song = {}) {
 }
 
 function getSongLyricsSections(song = {}) {
+  const manual = song.lyricsSections?.filter(section => section.text?.trim());
+  if (manual?.length) return manual;
   const indexedText = getSongPdfIndexedText(song);
   if (!indexedText) return [];
   return [{ type: song.pdfOcrText ? "Texto OCR del PDF" : "Texto indexado del PDF", text: indexedText }];
@@ -65,7 +68,7 @@ function SongLyricsBlock({ song, first = false }) {
       {song.artistOrSource ? <Text style={styles.meta}>{song.artistOrSource}</Text> : null}
       {sections.length ? (
         sections.map((section, index) => (
-          <View key={`${section.type}-${index}`} wrap={false}>
+          <View key={`${section.type}-${index}`}>
             {section.type ? <Text style={styles.sectionLabel}>{section.type}</Text> : null}
             <Text style={styles.lyrics}>{section.text}</Text>
           </View>
@@ -87,6 +90,17 @@ function LyricsDocument({ songs = [] }) {
       </Page>
     </Document>
   );
+}
+
+export async function downloadProjection(song) {
+  const slides = lyricSlides(song.lyricsSections || []);
+  if (!slides.length) return;
+  const blob = await pdf(<Document title={song.title}>
+    {slides.map((text,i) => <Page key={i} size={[1280,720]} wrap={false} style={{backgroundColor:"#101012", color:"#ffffff", justifyContent:"center", padding:64}}>
+      <Text style={{fontSize:Math.min(60, 1100/Math.max(...text.split("\n").map(l => l.length))), fontFamily:"Helvetica-Bold", textAlign:"center", lineHeight:1.4}}>{text}</Text>
+    </Page>)}
+  </Document>).toBlob();
+  downloadBlob(blob, "Proyección - " + sanitizeFileName(song.title) + ".pdf");
 }
 
 export async function downloadSongLyricsPdf(song = {}) {

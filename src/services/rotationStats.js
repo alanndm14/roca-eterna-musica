@@ -45,6 +45,9 @@ export function summarizeRotation(songs, services, { startDate, serviceLabel }) 
   const sameDay = [];
   const shortRepeats = [];
   const otherGaps = [];
+  const monthKeys = [...new Set(selectedServices.map(({schedule}) => schedule.date.slice(0,7)))].sort();
+  const monthly = new Map();
+  const monthlyRepeats = [];
 
   services.forEach(({ schedule, songIds }) => {
     songIds.forEach((id) => {
@@ -58,7 +61,9 @@ export function summarizeRotation(songs, services, { startDate, serviceLabel }) 
       if (!row) continue;
       if (row.lastSchedule) {
         const days = calendarDaysBetween(row.lastSchedule.date, schedule.date);
-        const repeat = { song: row.song, previous: row.lastSchedule, current: schedule, days };
+        const reason = schedule.songs?.find(entry => entry.songId === id)?.repeatReason || "";
+        const repeat = { song: row.song, previous: row.lastSchedule, current: schedule, days, reason };
+        if (days <= 30) monthlyRepeats.push(repeat);
         if (days === 0) sameDay.push(repeat);
         else if (days <= shortRepeatDays) shortRepeats.push(repeat);
         else otherGaps.push(days);
@@ -67,6 +72,10 @@ export function summarizeRotation(songs, services, { startDate, serviceLabel }) 
       row.lastSchedule = schedule;
       uses += 1;
       hasMatch = true;
+      const month = schedule.date.slice(0,7);
+      if (!monthly.has(id)) monthly.set(id, {});
+      const months = monthly.get(id);
+      months[month] = (months[month] || 0) + 1;
     }
     if (hasMatch) servicesWithMatches += 1;
   }
@@ -93,7 +102,7 @@ export function summarizeRotation(songs, services, { startDate, serviceLabel }) 
   const middle = Math.floor(gaps.length / 2);
 
   return {
-    rows, uses, servicesWithMatches, serviceCount: selectedServices.length,
+    rows, uses, servicesWithMatches, serviceCount: selectedServices.length, monthly, monthKeys, monthlyRepeats,
     unresolvedCount: selectedServices.reduce((sum, service) => sum + service.unresolvedCount, 0),
     distinct: rows.filter(({ count }) => count > 0).length,
     sameDay: sameDay.reverse(),

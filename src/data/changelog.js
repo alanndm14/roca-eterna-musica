@@ -1,7 +1,13 @@
-export const appVersion = "1.4";
-export const appBuildVersion = "1.0.40";
+export const appVersion = "1.5";
+export const appBuildVersion = "1.0.41";
 
 export const changelog = [
+  {
+    version: "1.5", date: "2026-12-14", title: "Programación, rotación y ensayo",
+    added: ["Búsqueda global y favoritos locales", "Borradores por pestaña, motivos de repetición y alternativas", "Mapa mensual, escucha del servicio y láminas PDF desde la letra manual"],
+    changed: ["Vista compacta y orden por uso", "La letra manual tiene prioridad en la exportación de letras"],
+    fixed: [], pending: []
+  },
   {
     version: "1.4",
     date: "2026-11-12",
