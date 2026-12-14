@@ -1,12 +1,12 @@
 {
-  "version": "1.0.40",
-  "displayVersion": "1.4",
-  "buildVersion": "1.0.40",
-  "releaseId": "2026-11-13-rotation-statistics",
-  "date": "2026-11-13",
-  "critical": true,
+  "version": "1.0.41",
+  "displayVersion": "1.5",
+  "buildVersion": "1.0.41",
+  "releaseId": "2026-12-14-planning",
+  "date": "2026-12-14",
+  "critical": false,
   "silent": false,
   "changes": [
-    "Correcciones de errores en general"
+    "Programación, rotación y ensayo"
   ]
 }
