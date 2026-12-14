@@ -26,7 +26,7 @@ export function QuickFind({ songs, profile }) {
   const close = () => { setOpen(false); setQuery(""); };
   const go = path => { close(); navigate(path); };
   return <>
-    <button type="button" aria-label="Buscar cantos y secciones" title="Buscar · Ctrl K" onClick={() => setOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink/5 px-3"><Search size={19}/><span className="hidden text-xs lg:block">Ctrl K</span></button>
+    <button type="button" aria-label="Buscar cantos y secciones" title="Buscar · Ctrl K" onClick={() => setOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink/5 px-3"><Search size={19}/><span className="hidden items-center gap-10 text-sm text-ink/70 lg:flex">Buscar <kbd className="rounded-md border border-ink/15 px-1.5 text-xs dark:border-white/20">Ctrl K</kbd></span></button>
     <Modal open={open} title="Buscar" onClose={close}>
       <input autoFocus placeholder="Título, letra, tema o sección" aria-label="Buscar en toda la aplicación" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter" && term && (pages.length || results.length)) go(pages[0]?.path || "/repertorio/"+results[0].id);}} className="w-full rounded-xl border border-ink/15 bg-white p-3 text-ink"/>
       <div className="mt-3 max-h-[55dvh] overflow-auto">

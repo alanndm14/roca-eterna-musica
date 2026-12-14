@@ -252,13 +252,12 @@ export function Stats() {
   return (
     <div className="space-y-5">
       <Card>
-        <h2 className="text-xl font-bold text-ink">Estadísticas</h2>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant={view === "programming" ? "primary" : "secondary"} onClick={() => setView("programming")}>Para programación</Button>
-          <Button variant={view === "musicians" ? "primary" : "secondary"} onClick={() => setView("musicians")}>Para músicos</Button>
-          <Button variant={view === "balance" ? "primary" : "secondary"} onClick={() => setView("balance")}>Preparación del repertorio</Button>
+        <div className="view-tabs" role="group" aria-label="Ver estadísticas">
+          <Button variant={view === "programming" ? "primary" : "secondary"} onClick={() => setView("programming")}>Programación</Button>
+          <Button variant={view === "musicians" ? "primary" : "secondary"} onClick={() => setView("musicians")}>Músicos</Button>
+          <Button variant={view === "balance" ? "primary" : "secondary"} onClick={() => setView("balance")}>Preparación</Button>
         </div>
-        <div className="mt-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="mt-4 grid items-end gap-3 min-[375px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {view === "programming" ? (
             <>
               <Field label="Periodo">

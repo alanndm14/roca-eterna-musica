@@ -28,8 +28,9 @@ const formatRemaining = (schedule, now = new Date()) => {
   }
   const dayMs = 24 * 60 * 60 * 1000;
   if (diff >= dayMs) {
-    const days = Math.ceil(diff / dayMs);
-    return `${days} ${days === 1 ? "día" : "días"}`;
+    const days = Math.floor(diff / dayMs);
+    const hours = Math.floor((diff % dayMs) / 3600000);
+    return `${days} ${days === 1 ? "día" : "días"}${hours ? " " + hours + " h" : ""}`;
   }
   const hours = Math.floor(diff / (60 * 60 * 1000));
   const minutes = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000));
@@ -310,68 +311,53 @@ export function Dashboard() {
         );
       })}
 
-      <section className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
+      <section className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-start">
         <Card
-          className={`relative overflow-hidden bg-ink p-6 text-white ${upcoming ? "cursor-pointer" : ""}`}
-          role={upcoming ? "link" : undefined}
-          tabIndex={upcoming ? 0 : undefined}
-          onClick={() => upcoming && navigate(scheduleRoute(upcoming))}
-          onKeyDown={(event) => {
-            if (upcoming && (event.key === "Enter" || event.key === " ")) navigate(scheduleRoute(upcoming));
-          }}
+          className="service-banner relative overflow-hidden bg-ink p-5 text-white md:p-8"
         >
-          <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full border border-white/10" />
+          <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 w-full" viewBox="0 0 600 210" fill="none">
+            <circle cx="477" cy="108" r="54" fill="#e8bf83"/>
+            <path d="M0 140 125 111 185 124 326 65 412 117 510 77 600 105V210H0Z" fill="#66918b"/>
+            <path d="M0 170 136 134 200 157 316 122 375 143 531 85 600 116V210H0Z" fill="#3e6b68"/>
+            <path d="M0 133 73 124 213 169 352 141 410 155 600 100V210H0Z" fill="#254b4b"/>
+            <path d="M0 177 126 155 276 179 379 163 481 174 600 135V210H0Z" fill="#183638"/>
+          </svg>
           <div className="relative z-10">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brass">{upcoming ? getServiceDisplayLabel(upcoming) : "Próximo servicio"}</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-normal md:text-4xl">
-              {upcoming ? formatDate(upcoming.date) : "Sin próxima programación."}
+            <p className="text-xs font-semibold uppercase tracking-widest text-amber-200">{upcoming ? getServiceDisplayLabel(upcoming) : "Próximo servicio"}</p>
+            <h2 className="mt-3 text-3xl font-bold md:text-4xl">
+              {upcoming ? <Link className="hover:underline" to={scheduleRoute(upcoming)}>{formatDate(upcoming.date)}</Link> : "Sin próxima programación"}
             </h2>
-            {upcoming ? (
-              <div className="mt-5 grid gap-3 text-sm text-white/72 sm:grid-cols-3">
-                <span className="rounded-2xl bg-white/8 p-3">Servicio: {getServiceDisplayLabel(upcoming)}</span>
-                <span className="rounded-2xl bg-white/8 p-3">Hora: {upcoming.time || "Sin hora"}</span>
-                <span className="rounded-2xl bg-white/8 p-3">Líder de adoración: {upcoming.leader || "Pendiente"}</span>
+            {upcoming && (
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-white/90">
+                <span className="inline-flex items-center gap-2"><Clock size={16}/>{upcoming.time || "Sin hora"}</span>
+                <span>Líder de adoración · {upcoming.leader || "Pendiente"}</span>
               </div>
-            ) : null}
+            )}
             {upcoming?.generalNotes ? (
               <p className="mt-5 max-w-3xl text-sm leading-6 text-white/62">{upcoming.generalNotes}</p>
-            ) : !upcoming ? (
-              <p className="mt-5 max-w-3xl text-sm leading-6 text-white/62">No hay programación próxima registrada.</p>
             ) : null}
-            <div className="mt-6 flex flex-wrap gap-3" onClick={(event) => event.stopPropagation()}>
-              {upcoming && <Link className="inline-flex items-center rounded-xl bg-white/15 px-4 py-3 text-sm font-bold" to={(canEdit ? "/musicos" : "/servicios") + "?schedule=" + encodeURIComponent(upcoming.id)}>Preparar servicio</Link>}
+            <div className="flex flex-wrap gap-2 empty:hidden mt-6">
+              {upcoming && <Link className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-ink dark:!bg-teal-900" to={(canEdit ? "/musicos" : "/servicios") + "?schedule=" + encodeURIComponent(upcoming.id)}>Preparar servicio</Link>}
               <Listen songs={upcomingSongs} />
-              {canEdit ? (
-                <Link to="/repertorio">
-                  <Button variant="light">
-                    <ListPlus className="h-4 w-4" />
-                    Agregar canto
-                  </Button>
-                </Link>
-              ) : null}
-              <Link to={canEdit ? "/programacion" : "/servicios"}>
-                <Button variant="darkSubtle">
-                  <CalendarPlus className="h-4 w-4" />
-                  {canEdit ? "Nueva programación" : "Todos los servicios"}
-                </Button>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-4 text-sm font-medium text-white/90">
+              <Link className="inline-flex items-center gap-2 hover:underline" to={canEdit ? "/programacion" : "/servicios"}>
+                <CalendarPlus size={16}/>{canEdit ? "Nueva programación" : "Todos los servicios"}
               </Link>
+              {canEdit && <Link className="inline-flex items-center gap-2 hover:underline" to="/repertorio"><ListPlus size={16}/>Repertorio</Link>}
             </div>
           </div>
         </Card>
 
         <Card>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-ink/55">Tiempo restante</p>
-              <p className="mt-2 text-5xl font-bold text-ink">{remaining}</p>
-            </div>
-            <div className="rounded-3xl bg-brass/12 p-4 text-brass">
-              <Clock className="h-8 w-8" />
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-ink">Orden de cantos</h2>
+            {upcoming && <span className="inline-flex items-center gap-2 text-sm font-medium tabular-nums text-ink/70"><Clock size={16}/>{remaining}</span>}
           </div>
-          <div className="mt-6 space-y-3">
+          {!upcomingSongs.length && <p className="mt-3 text-sm text-ink/60">Aún no hay cantos para el próximo servicio.</p>}
+          <div className="mt-2 divide-y divide-ink/10 dark:divide-white/10">
             {upcomingSongs.map((song) => (
-                <div key={`${song.songId || song.title}-${song.index}`} className="flex items-center justify-between rounded-2xl bg-ink/5 p-3">
+                <div key={`${song.songId || song.title}-${song.index}`} className="flex items-center justify-between py-3">
                   <div className="min-w-0">
                     {song.songId ? (
                       <Link className="font-semibold text-ink hover:text-brass" to={`/repertorio/${song.songId}`}>
@@ -381,9 +367,9 @@ export function Dashboard() {
                       <p className="font-semibold text-ink">{song.index}. {song.title}</p>
                     )}
                     {song.artistOrSource ? <p className="text-xs font-semibold text-ink/45">{song.artistOrSource}</p> : null}
-                    <p className="text-sm text-ink/55">{song.notes || "Sin notas"}</p>
+                    {song.notes && <p className="text-sm text-ink/55">{song.notes}</p>}
                   </div>
-                  <span className="ml-3 shrink-0 rounded-xl bg-white px-3 py-1 text-sm font-bold text-ink dark:bg-white/10 dark:text-white">{song.keyWithCapo || song.mainKey || "--"}</span>
+                  <span className="ml-3 shrink-0 rounded-lg bg-ink/5 px-3 py-1 text-sm font-bold text-ink dark:bg-white/10 dark:text-white">{song.keyWithCapo || song.mainKey || "--"}</span>
                 </div>
               ))}
           </div>
@@ -393,8 +379,8 @@ export function Dashboard() {
       {!isViewer ? (
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <StatCard icon={Music2} label="Cantos en repertorio" value={songs.length} detail="Disponibles para programar" />
-          <StatCard icon={FileClock} label="Faltan links de PDF" value={missingPdfLinks} detail="Cantos sin PDF principal registrado" delay={0.05} />
-          <StatCard icon={Sparkles} label="Revisión Keynote pendiente" value={keynotePending} detail="Cantos sin Keynote completado" delay={0.1} />
+          <StatCard icon={FileClock} label="Sin PDF" value={missingPdfLinks} detail="Pendientes de vincular" delay={0.05} />
+          <StatCard icon={Sparkles} label="Keynote pendiente" value={keynotePending} detail="Láminas por revisar" delay={0.1} />
           <StatCard icon={RotateCcw} label="Más usados este mes" value={monthTopSongs[0]?.count || "--"} detail={topDetail} delay={0.15} />
         </section>
       ) : null}

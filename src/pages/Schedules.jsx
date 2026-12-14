@@ -527,10 +527,11 @@ function MonthCalendar({ schedules, plannedNewSongs, selectedDate, onSelectDate 
             <button
               key={dateString}
               type="button"
+              aria-current={isToday ? "date" : undefined}
               onClick={() => onSelectDate(dateString)}
-              className={`min-h-16 rounded-xl border p-1.5 text-left transition sm:min-h-20 sm:rounded-2xl sm:p-2 ${stateClasses} ${isCurrentMonth ? "text-ink" : "text-ink/30"}`}
+              className={`min-h-16 rounded-xl border p-1 text-left transition sm:min-h-20 sm:rounded-2xl sm:p-2 ${stateClasses} ${isCurrentMonth ? "text-ink" : "text-ink/30"}`}
             >
-              <span className="flex items-center justify-between gap-1">
+              <span className="flex flex-col items-center justify-between gap-1 sm:flex-row">
                 <span className="text-sm font-bold">{day.getDate()}</span>
                 {isToday ? <span className="rounded-full bg-brass/15 px-1 py-0.5 text-[9px] font-bold leading-none text-brass sm:px-2 sm:text-[10px]">Hoy</span> : null}
               </span>
@@ -935,16 +936,12 @@ export function Schedules() {
     <div className="space-y-5">
       <Card>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-ink">Programación</h2>
-            <p className="mt-1 text-sm text-ink/55">Calendario, listas y servicios de la iglesia.</p>
-          </div>
           {canEdit || isAdmin ? (
             <div className="flex flex-wrap gap-2">
               {canEdit ? (
                 <Button onClick={openNewSchedule} data-tour="schedule-new">
                   <Plus className="h-4 w-4" />
-                  {tab === "calendar" ? "Nueva programación para este día" : "Nueva programación"}
+                  {tab === "calendar" ? "Nueva programación" : "Nueva programación"}
                 </Button>
               ) : null}
               <Button variant="accent" onClick={openSmartScheduleCreator}>
@@ -960,7 +957,7 @@ export function Schedules() {
             </div>
           ) : null}
         </div>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="view-tabs mt-4" role="group" aria-label="Ver programaciones">
           {[
             ["calendar", "Calendario"],
             ["upcoming", "Próximas"],
@@ -983,7 +980,7 @@ export function Schedules() {
         </div>
         <div className="relative mt-4">
           <Search className="absolute left-3 top-3 h-4 w-4 text-ink/35" />
-          <Input className="pl-9" placeholder="Buscar por fecha, servicio, canto o líder de adoración" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <Input className="pl-9" placeholder="Buscar fecha, servicio, canto o líder" value={query} onChange={(event) => setQuery(event.target.value)} />
         </div>
       </Card>
 

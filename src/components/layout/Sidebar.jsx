@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { NavLink } from "react-router-dom";
 import { appLogo, fallbackAppLogo } from "../../assets/logo";
 import { preloadRoutePath } from "../../services/routePreload";
@@ -16,7 +17,7 @@ export function Sidebar({
   const navItems = getVisibleNavItems(profile);
 
   return (
-    <aside className={`app-sidebar fixed left-0 top-0 hidden h-screen flex-col bg-ink p-5 text-white transition-all duration-200 lg:flex ${collapsed ? "w-20" : "w-72"}`}>
+    <aside className={`app-sidebar fixed left-0 top-0 hidden h-screen flex-col bg-ink px-4 py-6 text-white transition-all duration-200 lg:flex ${collapsed ? "w-20" : "w-64"}`}>
       <div className={`flex items-center ${collapsed ? "justify-center" : "gap-3"}`}>
         <img
           src={logoSrc}
@@ -34,10 +35,14 @@ export function Sidebar({
         ) : null}
       </div>
 
-      <nav className="mt-10 space-y-1">
+      <nav className="mt-7 min-h-0 space-y-1 overflow-y-auto pb-3">
         {navItems.map((item) => (
+          <Fragment key={item.path}>
+          {["/historial", "/configuracion"].includes(item.path) && (
+            <div aria-hidden="true" className="nav-group">{!collapsed && (item.path === "/historial" ? "Seguimiento" : "Sistema")}</div>
+          )}
           <NavLink
-            key={item.path}
+            aria-label={item.label}
             to={item.path}
             end={item.path === "/"}
             data-tour={item.tourId}
@@ -57,25 +62,24 @@ export function Sidebar({
               }
             }}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-2xl py-3 text-sm font-semibold transition ${
+              `flex items-center gap-3 rounded-xl py-2.5 text-sm font-semibold transition ${
                 collapsed ? "justify-center px-0" : "px-4"
-              } ${isActive ? "bg-white text-ink" : "text-white/68 hover:bg-white/8 hover:text-white"}`
+              } ${isActive ? "bg-white text-ink" : "text-white/80 hover:bg-white/8 hover:text-white"}`
             }
           >
             <item.icon className="h-5 w-5 shrink-0" />
             {!collapsed ? <span className="min-w-0 flex-1">{item.label}</span> : null}
           </NavLink>
+          </Fragment>
         ))}
       </nav>
 
-      <div className={`mt-auto rounded-3xl border border-white/10 bg-white/7 ${collapsed ? "px-2 py-3 text-center" : "p-4"}`}>
-        {!collapsed ? <p className="text-xs text-white/45">Sesión</p> : null}
-        <p className={`mt-1 truncate text-sm font-semibold ${collapsed ? "sr-only" : ""}`}>{visibleName}</p>
-        {profile?.role === "admin" ? (
-          <p className="mt-2 inline-flex rounded-full bg-brass/20 px-2 py-1 text-xs font-semibold text-brass">
-            {collapsed ? "A" : "admin"}
-          </p>
-        ) : null}
+      <div className="mt-auto flex items-center gap-3 border-t border-white/15 pt-4">
+        <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 font-semibold text-amber-100">{visibleName?.[0]?.toUpperCase()}</span>
+        {!collapsed && <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{visibleName}</p>
+          <p className="text-xs text-white/70">{{admin:"Administrador", editor:"Editor", viewer:"Consulta"}[profile?.role]}</p>
+        </div>}
       </div>
     </aside>
   );

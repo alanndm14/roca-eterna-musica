@@ -840,11 +840,12 @@ export function Songs() {
   return (
     <div className="space-y-5">
       <Card>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-ink">Repertorio de cantos</h2>
-            <p className="mt-1 text-sm text-ink/55">Gestor de canciones, PDFs, revisión y programación.</p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-ink">{filteredSongs.length} de {songs.length} cantos</h2>
+          {canEdit && <Button onClick={() => setIsAdding(true)} data-tour="song-add"><Plus size={16}/>Agregar canto</Button>}
+        </div>
+        <details className="mt-2">
+          <summary className="w-fit cursor-pointer py-2 text-sm font-semibold text-ink/70">Descargas y exportación</summary>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
@@ -864,14 +865,10 @@ export function Songs() {
                 <FileText className="h-4 w-4" />
                 Exportar letras
               </Button>
-              <Button onClick={() => setIsAdding(true)} data-tour="song-add">
-                <Plus className="h-4 w-4" />
-                Agregar canto
-              </Button>
               </>
             ) : null}
           </div>
-        </div>
+        </details>
 
         {repertoirePdfProgress ? (
           <div
@@ -934,33 +931,32 @@ export function Songs() {
           </div>
         ) : null}
 
-        <div className={`mt-5 grid gap-3 ${isViewer ? "" : "lg:grid-cols-[1.35fr_0.75fr_0.85fr_0.75fr_0.75fr]"}`}>
+        <div className="mt-2">
           <div className="relative">
             <Search className="absolute left-3 top-3 h-4 w-4 text-ink/35" />
-            <Input className="pl-9" placeholder={isViewer ? "Buscar por título o letra del PDF" : "Buscar por nombre, fuente, tema, tono o comentario"} value={filters.query} onChange={(event) => setFilter("query", event.target.value)} />
+            <Input className="pl-9" placeholder={isViewer ? "Buscar por título o letra del PDF" : "Buscar título, artista, tema o letra"} value={filters.query} onChange={(event) => setFilter("query", event.target.value)} />
           </div>
-          {!isViewer ? <><Select value={filters.category} onChange={(event) => setFilter("category", event.target.value)}>
+        </div>
+        {!isViewer && <details className="mt-2">
+          <summary className="w-fit cursor-pointer py-2 text-sm font-semibold text-ink/70">Filtros {Object.keys(filters).some(k => k !== "query" && filters[k]) && "· activos"}</summary>
+          <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <Select value={filters.category} onChange={(event) => setFilter("category", event.target.value)}>
             <option value="">Todas las categorías</option>
             {categories.map((category) => <option key={category}>{category}</option>)}
-          </Select>
-          <Select value={filters.artist} onChange={(event) => setFilter("artist", event.target.value)}>
-            <option value="">Todos los artistas/fuentes</option>
-            {artistOptions.map((artist) => <option key={artist} value={artist}>{artist}</option>)}
           </Select>
           <Select value={filters.mainTheme} onChange={(event) => setFilter("mainTheme", event.target.value)}>
             <option value="">Tema principal</option>
             {themeOptions.map((theme) => <option key={theme}>{theme}</option>)}
           </Select>
+          <Select value={filters.artist} onChange={(event) => setFilter("artist", event.target.value)}>
+            <option value="">Todos los artistas/fuentes</option>
+            {artistOptions.map((artist) => <option key={artist} value={artist}>{artist}</option>)}
+          </Select>
           <Select value={filters.history} onChange={(event) => setFilter("history", event.target.value)}>
             <option value="">Historial</option>
             <option value="with">Con historial</option>
             <option value="without">Sin historial</option>
-          </Select></> : null}
-        </div>
-
-        {!isViewer ? <details className="mt-4 rounded-2xl border border-ink/10 bg-white p-4 dark:border-white/10 dark:bg-white/5">
-          <summary className="cursor-pointer text-sm font-bold text-ink">Filtros avanzados</summary>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          </Select>
             <Select value={filters.key} onChange={(event) => setFilter("key", event.target.value)}>
               <option value="">Todos los tonos</option>
               {keyOptions.map((key) => <option key={key}>{key}</option>)}
@@ -1031,11 +1027,11 @@ export function Songs() {
               <option value="complete">Completos</option>
             </Select>
           </div>
-        </details> : null}
+        </details>}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-semibold text-ink/55">Mostrando {filteredSongs.length} de {songs.length} cantos</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3 dark:border-white/10">
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {Object.values(filters).some(Boolean) && <Button variant="subtle" onClick={clearSmartRouteFilter}>Limpiar filtros</Button>}
             {filters.smartPresetLabel ? (
               <button type="button" onClick={clearSmartRouteFilter} className="rounded-full bg-brass/14 px-3 py-1 text-xs font-black text-brass">
                 {filters.smartPresetLabel} ×
@@ -1052,19 +1048,26 @@ export function Songs() {
               </button>
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="song-view-controls flex flex-wrap items-center gap-2">
             <Button variant={onlyFav ? "primary" : "secondary"} aria-pressed={onlyFav} onClick={() => setOnlyFav(!onlyFav)}>★ Favoritos · {favorites.size}</Button>
-            <Select aria-label="Orden del repertorio" value={order} onChange={e => setOrder(e.target.value)}>
+            <Select className="!w-auto" aria-label="Orden del repertorio" value={order} onChange={e => setOrder(e.target.value)}>
               <option value="default">Orden habitual</option><option value="old">Más tiempo sin cantar</option>
               <option value="recent">Más recientes</option><option value="uses">Menos cantados</option>
             </Select>
-            <Button variant="secondary" aria-pressed={compact} onClick={() => setCompact(!compact)}>{compact ? "Volver a vista completa" : "Vista compacta"}</Button>
+            <Select aria-label="Vista del repertorio" className="!w-auto" value={compact ? "compact" : isViewer ? "cards" : viewMode}
+              onChange={event => {
+                const mode = event.target.value;
+                setCompact(mode === "compact");
+                if (mode !== "compact") {
+                  setViewMode(mode);
+                  localStorage.setItem("roca-eterna-song-view-mode", mode);
+                }
+              }}>
+              <option value="cards">Tarjetas</option>
+              {!isViewer && <option value="list">Lista</option>}
+              <option value="compact">Vista compacta</option>
+            </Select>
           </div>
-          {!isViewer && !compact ? <div className="flex flex-wrap gap-2">
-            <Button variant={viewMode === "cards" ? "primary" : "secondary"} onClick={() => { setViewMode("cards"); localStorage.setItem("roca-eterna-song-view-mode", "cards"); }}>Tarjetas</Button>
-            <Button variant={viewMode === "list" ? "primary" : "secondary"} onClick={() => { setViewMode("list"); localStorage.setItem("roca-eterna-song-view-mode", "list"); }}>Lista</Button>
-            <Button variant="secondary" onClick={clearSmartRouteFilter}>Limpiar filtros</Button>
-          </div> : null}
         </div>
       </Card>
 

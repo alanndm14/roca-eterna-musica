@@ -98,7 +98,7 @@ export function BottomNav({ onNavigate }) {
               className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold transition ${isActive ? "bg-ink text-white" : "text-ink/55"}`}
             >
               <item.icon className="h-5 w-5" />
-              <span className="max-w-full truncate px-0.5">{item.label}</span>
+              <span className="max-w-full truncate px-0.5">{item.path === "/programacion" ? "Programar" : item.path === "/configuracion" ? "Ajustes" : item.label}</span>
             </NavLink>
           ))}
           {showMore ? <button

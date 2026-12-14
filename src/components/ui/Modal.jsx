@@ -100,7 +100,7 @@ export function Modal({
           >
             <div className="mb-3 flex shrink-0 items-center justify-between gap-4 sm:mb-5">
               <h2 className="text-xl font-bold text-ink">{title}</h2>
-              <Button variant="subtle" className="h-10 w-10 px-0" onClick={onClose} aria-label="Cerrar">
+              <Button variant="subtle" className="h-10 w-10 !px-0" onClick={onClose} aria-label="Cerrar">
                 <X className="h-4 w-4" />
               </Button>
             </div>

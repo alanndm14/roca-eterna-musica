@@ -225,7 +225,7 @@ export function AppShell() {
   const seenInternalNotifications = useRef(new Set());
   const initializedInternalNotifications = useRef(false);
   const refreshedPushRegistration = useRef(false);
-  const pageTitle = location.pathname === "/inteligente" ? "Programación" : pageNames[location.pathname] || "Roca Eterna Música";
+  const pageTitle = location.pathname === "/inteligente" ? "Programación" : pageNames[location.pathname] || (location.pathname.startsWith("/repertorio/") ? "Repertorio" : "Roca Eterna Música");
   const viewerSchedulePath = "/servicios";
   const themeMode = profile?.themeMode || localStorage.getItem("roca-eterna-theme-mode") || "system";
   const effectiveTheme = getEffectiveThemeMode(themeMode);
@@ -731,8 +731,8 @@ export function AppShell() {
           Demo update
         </button>
       ) : null}
-      <main className={`app-main min-w-0 overflow-x-hidden pb-[calc(8rem+env(safe-area-inset-bottom))] transition-all duration-200 lg:pb-0 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-72"}`}>
-        <header className="app-header sticky top-0 z-30 border-b border-ink/10 bg-stonewash/86 px-3 py-3 backdrop-blur md:px-8 md:py-4">
+      <main className={`app-main min-w-0 overflow-x-hidden pb-[calc(8rem+env(safe-area-inset-bottom))] transition-all duration-200 lg:pb-0 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-64"}`}>
+        <header className="app-header sticky top-0 z-30 border-b border-ink/10 bg-stonewash/86 px-3 py-3 backdrop-blur md:px-8 md:py-3">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <img
@@ -745,20 +745,20 @@ export function AppShell() {
               />
               <Button
                 variant="subtle"
-                className="hidden h-10 w-10 px-0 lg:inline-flex"
+                className="hidden h-10 w-10 !px-0 lg:inline-flex"
                 onClick={toggleSidebar}
                 aria-label={sidebarCollapsed ? "Mostrar barra lateral" : "Ocultar barra lateral"}
               >
                 {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
               </Button>
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">
+                <p className="hidden truncate text-xs font-medium text-ink/60 sm:block">
                   {settings.churchName || "Roca Eterna"}
                 </p>
                 <h1 className="truncate text-xl font-bold tracking-normal text-ink md:text-2xl">{pageTitle}</h1>
               </div>
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-2 max-sm:w-full">
+            <div className="flex shrink-0 items-center justify-end gap-1.5">
               <QuickFind songs={songs} profile={profile} />
               {useLocal ? (
                 <span className="hidden rounded-full bg-brass/12 px-3 py-1 text-xs font-semibold text-brass sm:inline-flex">
@@ -767,7 +767,7 @@ export function AppShell() {
               ) : null}
               <div className="relative">
                 <Button variant="subtle" className="h-11 w-11 !p-0" onClick={() => setNotificationsOpen((current) => !current)} aria-label="Notificaciones">
-                  <Bell className="h-6 w-6 shrink-0 stroke-[2.2]" />
+                  <Bell className="h-5 w-5 shrink-0" />
                   {unreadNotifications.length ? (
                     <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brass px-1 text-[10px] font-bold text-white">
                       {unreadNotifications.length}

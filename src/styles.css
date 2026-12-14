@@ -4,11 +4,11 @@
 
 :root {
   color-scheme: light;
-  --color-ink: 17 17 17;
-  --color-charcoal: 36 36 36;
+  --color-ink: 26 44 46;
+  --color-charcoal: 36 68 68;
   --color-stonewash: 246 245 242;
   --color-linen: 237 233 223;
-  --color-brass: 182 148 95;
+  --color-brass: 160 116 54;
   --color-blue-gray: 96 113 125;
   font-synthesis: none;
   text-rendering: geometricPrecision;
@@ -18,6 +18,7 @@
 
 .dark {
   color-scheme: dark;
+  --color-brass: 222 186 124;
   --color-stonewash: 18 18 18;
   --color-linen: 32 32 32;
 }
@@ -410,4 +411,99 @@ textarea {
     scroll-behavior: auto !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+.view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 14px;
+  background: rgb(117 133 129 / .12);
+}
+.view-tabs .ui-button {
+  flex: 1 0 auto;
+  border: 0;
+  min-height: 38px;
+  padding: .5rem .8rem;
+}
+.view-tabs .ui-secondary { background: transparent !important; }
+.view-tabs .ui-secondary:hover { background: rgb(117 133 129 / .15) !important; }
+@media (max-width: 639px) {
+  .view-tabs { width: 100%; }
+  .view-tabs .ui-button { font-size: .8rem; padding-inline: .3rem; }
+  .song-view-controls { display: grid; width: 100%; grid-template-columns: 1.35fr 1fr; }
+  .song-view-controls .ui-button { grid-column: span 2; }
+  .song-view-controls select { min-width: 0; padding-inline: 6px; }
+}
+/* Shared surfaces, navigation and controls */
+:root {
+  --panel-shadow: 0 2px 5px rgb(22 48 49 / .035), 0 8px 24px rgb(22 48 49 / .025);
+  --action: #195950;
+}
+.dark {
+  --panel-shadow: 0 2px 10px rgb(0 0 0 / .16);
+  --action: #216d63;
+}
+h1, h2, h3 { letter-spacing: -.025em; text-wrap: balance; }
+.app-header h1 { letter-spacing: -.03em; }
+.app-header { background: rgb(255 255 255 / .88); }
+.dark .app-header { border-color: rgb(255 255 255 / .09); }
+.app-sidebar { background: #142f30; height: 100dvh; }
+.dark .app-sidebar { background: #101e20; }
+.app-sidebar nav { scrollbar-width: thin; scrollbar-color: #42615e transparent; }
+.nav-group {
+  margin: 1rem .75rem .375rem;
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .105em;
+  text-transform: uppercase;
+  color: #acc6c1;
+}
+.nav-group:empty { border-top: 1px solid #365354; }
+.app-sidebar nav a:hover { background: #234544; }
+.app-sidebar nav a[aria-current="page"] {
+  background: #315551 !important;
+  color: white !important;
+  box-shadow: inset 3px 0 #efc780;
+}
+.app-sidebar nav a[aria-current] svg { color: #efc780; }
+.ui-card.shadow-soft { box-shadow: var(--panel-shadow); }
+.ui-button { border-radius: .7rem; }
+.ui-button.ui-primary { background: var(--action); box-shadow: 0 2px 3px #082e2812; }
+.ui-button.ui-primary:hover { background: #14483f; }
+.ui-button.ui-accent { background: #89602a; }
+.ui-button:active:not(:disabled) { transform: translateY(1px); }
+:where(button, a, summary, [tabindex]):focus-visible {
+  outline: 3px solid #bc873c;
+  outline-offset: 2px;
+}
+:where(input, textarea, select) { accent-color: var(--action); }
+:is(input, textarea, select).rounded-xl { border-radius: .7rem; border-color: #cad4d2; }
+:is(input, textarea, select).rounded-xl:focus { border-color: #4a9488; --tw-ring-color: #4a94882b; }
+html:not(.dark) .text-ink\/45, html:not(.dark) .text-ink\/55 { color: #586963; }
+html:not(.dark) input::placeholder, html:not(.dark) textarea::placeholder { color: #697876; }
+.ui-card.service-banner {
+  background: linear-gradient(140deg, #163638 10%, #245653 65%, #507d73);
+  padding-bottom: clamp(6rem, 28%, 15rem);
+}
+.mobile-bottom-nav a[aria-current], .mobile-bottom-nav button.bg-ink {
+  background: #def1eb;
+  color: #115047;
+  border-radius: .9rem;
+}
+.dark .mobile-bottom-nav a[aria-current], .dark .mobile-bottom-nav button.bg-ink {
+  background: #214943;
+  color: #d8f4ea;
+}
+@media (max-width: 639px) {
+  .ui-card.p-5:not(.service-banner) { padding: 1rem; }
+  .mobile-bottom-nav { width: calc(100% - 16px); padding: 5px; }
+  .mobile-bottom-nav a, .mobile-bottom-nav button { min-height: 52px; }
+  :is(input, select, textarea).rounded-xl { font-size: 16px; }
+}
+@media (max-width: 374px) {
+  .mobile-bottom-nav span { font-size: 10px; }
 }

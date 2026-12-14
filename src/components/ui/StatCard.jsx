@@ -5,7 +5,7 @@ export function StatCard({ icon: Icon, label, value, detail, delay = 0 }) {
     <Card delay={delay} className="p-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">{label}</p>
+          <p className="text-sm font-medium text-ink/70">{label}</p>
           <p className="mt-2 text-2xl font-bold text-ink">{value}</p>
           {detail ? <p className="mt-1 text-sm text-ink/55">{detail}</p> : null}
         </div>

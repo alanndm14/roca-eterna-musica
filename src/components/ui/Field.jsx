@@ -1,7 +1,7 @@
 export function Field({ label, children, className = "" }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-ink/55">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-ink/70">{label}</span>
       {children}
     </label>
   );

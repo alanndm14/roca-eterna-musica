@@ -1,7 +1,14 @@
-export const appVersion = "1.5";
-export const appBuildVersion = "1.0.41";
+export const appVersion = "1.6";
+export const appBuildVersion = "1.0.42";
 
 export const changelog = [
+  {
+    version: "1.6", date: "2026-12-14", title: "Una vista más sencilla para cada servicio",
+    added: ["Menú organizado por secciones y nueva portada del próximo servicio"],
+    changed: ["Filtros, descargas y vistas agrupados en Repertorio", "Más espacio para los cantos en Servicios", "Navegación móvil, formularios y contraste renovados"],
+    fixed: ["La etiqueta de hoy se adapta al ancho del calendario"],
+    pending: []
+  },
   {
     version: "1.5", date: "2026-12-14", title: "Programación, rotación y ensayo",
     added: ["Búsqueda global y favoritos locales", "Borradores por pestaña, motivos de repetición y alternativas", "Mapa mensual, escucha del servicio y láminas PDF desde la letra manual"],

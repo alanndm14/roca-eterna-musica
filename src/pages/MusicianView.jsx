@@ -143,10 +143,11 @@ function MusicianScheduleCalendar({ schedules, plannedNewSongs = [], selectedDat
             <button
               key={dateString}
               type="button"
+              aria-current={isToday ? "date" : undefined}
               onClick={() => onSelectDate(dateString)}
               className={`min-h-14 rounded-xl border p-1 text-left transition sm:min-h-16 sm:p-1.5 ${stateClasses} ${isCurrentMonth ? "text-ink" : "text-ink/30"}`}
             >
-              <span className="flex items-center justify-between gap-1">
+              <span className="flex flex-col items-center justify-between gap-1 sm:flex-row">
                 <span className="text-xs font-bold sm:text-sm">{day.getDate()}</span>
                 {isToday ? <span className="rounded-full bg-brass/15 px-1 py-0.5 text-[8px] font-bold leading-none text-brass sm:text-[9px]">Hoy</span> : null}
               </span>
@@ -200,7 +201,7 @@ export function MusicianView({ mediaMode = false }) {
   const [temporaryMergedPdfUrl, setTemporaryMergedPdfUrl] = useState("");
   const [programDraft, setProgramDraft] = useState([]);
   const [serviceReviewOpen, setServiceReviewOpen] = useState(false);
-  const [schedulePickerOpen, setSchedulePickerOpen] = useState(true);
+  const [pickerExpanded, setSchedulePickerOpen] = useState(null);
   const [emptyDateSelected, setEmptyDateSelected] = useState(() => savedSelection.emptyDateSelected === true);
   const [practiceSong, setPracticeSong] = useState(null);
   const selectedServiceRef = useRef(null);
@@ -282,6 +283,7 @@ export function MusicianView({ mediaMode = false }) {
       .sort((a, b) => `${a.songTitle || ""}`.localeCompare(`${b.songTitle || ""}`, "es")),
     [pickerDate, plannedNewSongs]
   );
+  const schedulePickerOpen = pickerExpanded ?? (!selectedSchedule || (mediaMode && dayPlannedNewSongs.length > 0));
   const selectPickerDate = (dateString) => {
     setPickerDate(dateString);
     if (!mediaMode) return;
@@ -584,19 +586,12 @@ export function MusicianView({ mediaMode = false }) {
 
   return (
     <div className={`space-y-5 ${focusMode ? "mx-auto max-w-none" : ""}`}>
-      {mediaMode && dayPlannedNewSongs.length ? (
-        <Card>
-          <h2 className="text-xl font-bold text-ink">Servicios</h2>
-          <p className="mt-1 text-sm text-ink/55">Calendario, cantos planeados, documentos y enlaces para cada servicio.</p>
-        </Card>
-      ) : null}
       {selectedSchedule ? (
       <div ref={selectedServiceRef}>
-      <Card className="bg-ink text-white">
+      <Card className="bg-ink bg-gradient-to-r from-[#163638] to-[#245653] text-white">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brass">Servicio</p>
-            <h2 className="mt-2 text-3xl font-bold">{getServiceDisplayLabel(selectedSchedule)}</h2>
+            <h2 className="text-2xl font-bold">{getServiceDisplayLabel(selectedSchedule)}</h2>
             <p className="mt-2 text-white/60">
               {formatDate(selectedSchedule?.date)} · {selectedSchedule?.time || "Sin hora"} · {selectedSchedule?.leader || "Líder de adoración pendiente"}
             </p>
@@ -607,7 +602,7 @@ export function MusicianView({ mediaMode = false }) {
                 Próxima programación
               </Button>
             ) : null}
-            <Button variant="darkSubtle" onClick={() => selectPickerDate(today)}>
+            <Button variant="darkSubtle" onClick={() => { setSchedulePickerOpen(true); selectPickerDate(today); }}>
               Hoy
             </Button>
             <Listen songs={serviceSongs} />
@@ -635,7 +630,7 @@ export function MusicianView({ mediaMode = false }) {
               <h3 className="font-bold text-ink">Cambiar servicio</h3>
             </div>
           </div>
-          <Button variant="subtle" onClick={() => setSchedulePickerOpen((current) => !current)}>
+          <Button variant="subtle" aria-expanded={schedulePickerOpen} onClick={() => setSchedulePickerOpen(!schedulePickerOpen)}>
             {schedulePickerOpen ? "Ocultar calendario" : "Seleccionar otro servicio"}
           </Button>
         </div>

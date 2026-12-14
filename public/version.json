@@ -1,12 +1,12 @@
 {
-  "version": "1.0.41",
-  "displayVersion": "1.5",
-  "buildVersion": "1.0.41",
-  "releaseId": "2026-12-14-planning",
+  "version": "1.0.42",
+  "displayVersion": "1.6",
+  "buildVersion": "1.0.42",
+  "releaseId": "2026-12-14-design",
   "date": "2026-12-14",
   "critical": false,
   "silent": false,
   "changes": [
-    "Programación, rotación y ensayo"
+    "Nuevo diseño y navegación más sencilla"
   ]
 }
