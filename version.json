@@ -1,12 +1,12 @@
 {
-  "version": "1.0.42",
-  "displayVersion": "1.6",
-  "buildVersion": "1.0.42",
-  "releaseId": "2026-12-14-design",
+  "version": "1.0.43",
+  "displayVersion": "1.6.1",
+  "buildVersion": "1.0.43",
+  "releaseId": "2026-12-14-rehearsal",
   "date": "2026-12-14",
   "critical": false,
   "silent": false,
   "changes": [
-    "Nuevo diseño y navegación más sencilla"
+    "Fichas de canto, programación y ensayo renovados"
   ]
 }
