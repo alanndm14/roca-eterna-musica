@@ -111,7 +111,7 @@ export function Login() {
 
   return (
     <div className="grid min-h-screen bg-ink text-white lg:grid-cols-[1.15fr_0.85fr]">
-      <section className="relative flex items-center justify-center overflow-hidden px-6 py-12 text-center md:px-12">
+      <section className="relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#132f30] to-[#245653] px-6 py-9 text-center md:px-12">
         <div className="absolute inset-x-0 bottom-0 h-44 bg-[radial-gradient(circle_at_28%_20%,rgba(182,148,95,0.22),transparent_34%),linear-gradient(180deg,transparent,rgba(255,255,255,0.06))]" />
         <motion.div
           initial={{ opacity: 0, y: 18 }}
@@ -125,15 +125,15 @@ export function Login() {
               event.currentTarget.style.display = "none";
             }}
             alt={logoAlt}
-            className={`h-28 w-28 rounded-3xl object-contain p-3 shadow-2xl md:h-44 md:w-44 ${effectiveTheme === "dark" ? "bg-zinc-950" : "bg-white"}`}
+            className={`h-20 w-20 rounded-2xl object-contain p-2 shadow-xl md:h-28 md:w-28 ${effectiveTheme === "dark" ? "bg-zinc-950" : "bg-white"}`}
           />
-          <h1 className="mt-8 text-4xl font-bold leading-tight tracking-normal md:text-6xl">
+          <h1 className="mt-5 text-3xl font-bold leading-tight md:text-5xl">
             Roca Eterna Música
           </h1>
-          <p className="mt-5 max-w-lg text-lg leading-8 text-white/72">
+          <p className="mt-3 max-w-sm text-base leading-6 text-white/80">
             Consulta los cantos, prepara tu ensayo y revisa el próximo servicio.
           </p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Button variant="light" className="min-h-12 min-w-56 !bg-white !text-zinc-950 shadow-lg" onClick={signInWithGoogle}>
               <FcGoogle className="h-5 w-5" aria-hidden="true" />
               Entrar con Google
@@ -174,7 +174,7 @@ export function Login() {
         </motion.div>
       </section>
 
-      <section className="flex items-center bg-stonewash px-6 py-10 text-ink md:px-12">
+      <section className="flex items-center bg-stonewash px-4 py-5 text-ink md:px-10">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}

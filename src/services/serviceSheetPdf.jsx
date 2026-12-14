@@ -10,30 +10,31 @@ const titleCase = (value = "") => value ? value.charAt(0).toUpperCase() + value.
 
 const styles = StyleSheet.create({
   page: {
-    padding: 36,
+    padding: 32,
+    paddingBottom: 56,
     fontFamily: "Helvetica",
-    color: "#171717",
-    backgroundColor: "#fbfaf7"
+    color: "#193c3a",
+    backgroundColor: "#ffffff"
   },
   header: {
-    borderBottom: "1px solid #b6945f",
+    borderBottom: "2px solid #195950",
     paddingBottom: 16,
     marginBottom: 18
   },
   church: {
-    fontSize: 20,
+    fontSize: 15,
     fontWeight: 700,
     letterSpacing: 1
   },
   app: {
     marginTop: 4,
     fontSize: 11,
-    color: "#b6945f",
+    color: "#84622e",
     textTransform: "uppercase"
   },
   title: {
-    marginTop: 16,
-    fontSize: 16,
+    marginTop: 10,
+    fontSize: 19,
     fontWeight: 700
   },
   metaGrid: {
@@ -45,6 +46,7 @@ const styles = StyleSheet.create({
   },
   meta: {
     width: "48%",
+    backgroundColor: "#f3f7f5",
     padding: 8,
     border: "1px solid #e6dfd1",
     borderRadius: 8,
@@ -56,8 +58,8 @@ const styles = StyleSheet.create({
     textTransform: "uppercase"
   },
   song: {
-    marginTop: 10,
-    padding: 12,
+    marginTop: 8,
+    padding: 10,
     border: "1px solid #e6dfd1",
     borderRadius: 10,
     backgroundColor: "#ffffff"
@@ -88,13 +90,14 @@ const styles = StyleSheet.create({
   links: {
     marginTop: 8,
     display: "flex",
-    flexDirection: "column",
-    gap: 3,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 14,
     fontSize: 9
   },
   link: {
-    color: "#60717d",
-    textDecoration: "none"
+    color: "#195950",
+    textDecoration: "underline"
   },
   notes: {
     marginTop: 7,
@@ -142,6 +145,9 @@ export function buildServiceSongs(schedule, songs, keyPreference = "sharps") {
 }
 
 function ServiceSong({ song }) {
+  const notes = song.entry?.notes || song.notes;
+  const pdfUrl = song.pdfUrl && /^\.?\//.test(song.pdfUrl) && typeof window !== "undefined"
+    ? new URL(song.pdfUrl, window.location.href).href : song.pdfUrl;
   const toneText = song.capo > 0
     ? `Capo ${song.capo} · Suena en ${song.keyWithCapo || song.mainKey || "--"}${song.mainKey ? ` · Tono base: ${song.mainKey}` : ""}`
     : `Sin capo · Tono ${song.mainKey || song.keyWithCapo || "--"}`;
@@ -153,9 +159,9 @@ function ServiceSong({ song }) {
         {song.hasKeyChange ? <Text style={styles.badge}>Cambio de tono</Text> : null}
       </View>
       <Text style={styles.details}>{toneText}</Text>
-      {song.notes ? <Text style={styles.notes}>Notas: {song.notes}</Text> : null}
+      {notes ? <Text style={styles.notes}>Notas: {notes}</Text> : null}
       <View style={styles.links}>
-        {song.pdfUrl ? <Link src={song.pdfUrl} style={styles.link}>PDF de letra y acordes</Link> : <Text>Sin PDF registrado</Text>}
+        {pdfUrl ? <Link src={pdfUrl} style={styles.link}>PDF de letra y acordes</Link> : <Text>Sin PDF registrado</Text>}
         {song.youtubeUrl ? <Link src={song.youtubeUrl} style={styles.link}>YouTube</Link> : null}
         {song.spotifyUrl ? <Link src={song.spotifyUrl} style={styles.link}>Spotify</Link> : null}
         {song.externalChordsUrl ? <Link src={song.externalChordsUrl} style={styles.link}>Acordes externos</Link> : null}
@@ -182,7 +188,7 @@ export function ServiceSheetDocument({ schedule, songs, settings }) {
         </View>
         {serviceSongs.map((song) => <ServiceSong key={`${song.index}-${song.title}`} song={song} />)}
         {schedule?.generalNotes ? <Text style={styles.notes}>Notas generales: {schedule.generalNotes}</Text> : null}
-        <Text style={styles.footer}>Generado desde Roca Eterna Música. Los PDFs externos se incluyen como enlaces por seguridad y compatibilidad.</Text>
+        <Text style={styles.footer} fixed render={({pageNumber,totalPages}) => (settings?.appName || "Roca Eterna Música") + "   ·   " + getServiceDisplayLabel(schedule) + "   ·   " + pageNumber + " / " + totalPages} />
       </Page>
     </Document>
   );

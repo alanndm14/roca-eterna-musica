@@ -1,7 +1,14 @@
-export const appVersion = "1.6.1";
-export const appBuildVersion = "1.0.43";
+export const appVersion = "1.6.2";
+export const appBuildVersion = "1.0.44";
 
 export const changelog = [
+  {
+    version: "1.6.2", date: "2026-12-14", title: "Ajustes, repertorio y calendario",
+    added: ["Calendario semanal, búsqueda de ajustes e integrantes", "Filtros de frecuencia y notificaciones", "Hoja del servicio para administradores y editores"],
+    changed: ["Editor de cantos por secciones", "Historial, auditoría, acceso, sugerencias y novedades más compactos"],
+    fixed: ["La hoja del servicio prioriza las notas de la programación"],
+    pending: []
+  },
   {
     version: "1.6.1", date: "2026-12-14", title: "Fichas, programación y ensayo",
     added: ["Ensayo canto por canto con letra, PDF y progreso personal por pestaña"],

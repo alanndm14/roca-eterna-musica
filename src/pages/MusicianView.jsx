@@ -23,7 +23,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useMusicData } from "../hooks/useMusicData";
 import { formatDate, getCurrentOrNextSchedule, todayString } from "../services/dateUtils";
 import { isPlannedSpecial, plannedServiceLabel, plannedSongStatusLabel } from "../services/plannedSong";
-import { buildServiceSongs, getServiceDisplayLabel, getServiceFileName } from "../services/serviceSheetPdf";
+import { ServiceSheetDocument, buildServiceSongs, getServiceDisplayLabel, getServiceFileName } from "../services/serviceSheetPdf";
 import { downloadBlob, getSongPdfSource, mergePdfFiles, mergeServiceLocalPdfs } from "../services/mergeServicePdfs";
 import { getOutstandingSongFollowUps, getReplacementCandidates, reviewServiceSchedule } from "../services/smartRecommendations";
 import { canUseVocalPractice, shouldShowMusicalKeyForUser } from "../services/memberPresentation";
@@ -188,6 +188,8 @@ export function MusicianView({ mediaMode = false }) {
   const [selectedId, setSelectedId] = useState(() => searchParams.get("schedule") || savedSelection.scheduleId || "");
   const [focusMode, setFocusMode] = useState(false);
   const [sheetUrl, setSheetUrl] = useState("");
+  const [printingSheet, setPrintingSheet] = useState(false);
+  const [sheetError, setSheetError] = useState("");
   const [showSheet, setShowSheet] = useState(false);
   const [showServicePdfs, setShowServicePdfs] = useState(false);
   const [showLocalMerge, setShowLocalMerge] = useState(false);
@@ -322,6 +324,18 @@ export function MusicianView({ mediaMode = false }) {
     () => buildServiceSongs(selectedSchedule, songs, settings.keyPreference || "sharps"),
     [selectedSchedule, songs, settings.keyPreference]
   );
+  const downloadServiceSheet = async () => {
+    setPrintingSheet(true);
+    setSheetError("");
+    try {
+      const blob = await pdf(<ServiceSheetDocument schedule={selectedSchedule} songs={songs} settings={settings}/>).toBlob();
+      downloadBlob(blob, "Hoja - " + getServiceFileName(selectedSchedule));
+    } catch {
+      setSheetError("No se pudo generar la hoja del servicio. Vuelve a intentarlo.");
+    } finally {
+      setPrintingSheet(false);
+    }
+  };
   const activePdfSong = serviceSongs[activePdfIndex] || serviceSongs[0];
   useEffect(() => {
     if (!showServicePdfs) return;
@@ -690,6 +704,11 @@ export function MusicianView({ mediaMode = false }) {
         ) : null}
         <details className="mt-4 border-t border-ink/10 pt-3 dark:border-white/10">
           <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Documentos del servicio · {serviceSongs.filter(s => s.pdfUrl).length}/{serviceSongs.length} PDF</summary>
+          {canEdit && <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={downloadServiceSheet} isLoading={printingSheet}><FileText size={16}/>Descargar hoja del servicio</Button>
+            <span className="text-sm text-ink/65">Orden, tonos, notas y enlaces</span>
+            {sheetError && <p role="alert" className="text-sm text-red-700">{sheetError}</p>}
+          </div>}
         <div className="mt-4 rounded-3xl border border-ink/10 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>

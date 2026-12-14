@@ -212,11 +212,13 @@ export function RotationPanel({ summary, now, themeFilter, onSelectTheme, nextSc
     }
     return [...byTheme.values()].sort((a,b) => b.uses-a.uses);
   },[rows]);
-  const heatRows = [...mostUsed, ...rows.filter(row => !row.count)].filter(row => normalizeSearchText(row.song.title).includes(normalizeSearchText(query)));
+  const [frequency,setFrequency] = useState("all");
   const { monthly, monthKeys, monthlyRepeats } = summary;
   const topUses = mostUsed.slice(0,5).reduce((sum,row) => sum + row.count, 0);
   const unused = rows.filter(({ count }) => count === 0)
     .sort((a, b) => Number(hasKeynoteReady(b.song)) - Number(hasKeynoteReady(a.song)) || a.song.title.localeCompare(b.song.title, "es"));
+  const candidates = frequency === "unused" ? unused : frequency === "once" ? mostUsed.filter(row => row.count === 1) : frequency === "repeat" ? mostUsed.filter(row => row.count > 1) : [...mostUsed,...unused];
+  const heatRows = candidates.filter(row => normalizeSearchText(row.song.title).includes(normalizeSearchText(query)));
   const days = medianDays?.toLocaleString("es-MX", { maximumFractionDigits: 1 });
   const suggestionHeading = useRef(null);
   const selectTheme = (theme) => {
@@ -238,22 +240,40 @@ export function RotationPanel({ summary, now, themeFilter, onSelectTheme, nextSc
       {unresolvedCount > 0 ? <p className="text-sm text-ink/65">{unresolvedCount} {unresolvedCount === 1 ? "entrada sin vínculo claro" : "entradas sin vínculo claro"} con el repertorio en los servicios del periodo. Sus usos quedan fuera de los conteos.</p> : null}
       <Card>
         <h3 className="text-lg font-bold">Rotación por mes</h3>
-        <div className="my-3 grid gap-3 text-sm sm:grid-cols-3">
-          <p>Cobertura <strong>{rows.length ? Math.round(100*distinct/rows.length) + "%" : "—"}</strong></p>
-          <p>Los cinco más cantados suman <strong>{uses ? Math.round(100*topUses/uses) + "%" : "—"}</strong> de los usos</p>
-          <p>Con motivo registrado <strong>{monthlyRepeats.filter(r => r.reason).length} de {monthlyRepeats.length}</strong> repeticiones en 30 días o menos</p>
+        <div className="my-4 grid gap-3 text-sm sm:grid-cols-3">
+          {[
+            ["Cobertura",distinct,rows.length,"cantos utilizados"],
+            ["Los cinco más cantados",topUses,uses,"usos acumulados"],
+            ["Repeticiones con motivo",monthlyRepeats.filter(r=>r.reason).length,monthlyRepeats.length,"repeticiones en 30 días o menos"]
+          ].map(([label,n,total,unit]) => (
+            <div key={label} className="rounded-xl bg-ink/5 p-3 text-ink">
+              <p className="font-semibold">{label}</p>
+              <strong className="my-1 block text-2xl tabular-nums">{total ? Math.round(100*n/total)+"%" : "—"}</strong>
+              <div aria-hidden="true" className="mb-2 h-1.5 overflow-hidden rounded-full bg-ink/10">
+                <div className="h-full rounded-full bg-teal-700 dark:bg-teal-400" style={{width:(total ? 100*n/total : 0)+"%"}}/>
+              </div>
+              <p className="text-xs text-ink/65">{n} de {total} {unit}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filtrar por frecuencia">
+          {[["all","Todos"],["unused","Sin cantar"],["once","Una vez"],["repeat","Dos o más"]].map(([key,label]) =>
+            <Button key={key} variant={key===frequency ? "primary":"subtle"} aria-pressed={key===frequency}
+              onClick={()=>{setFrequency(key);setAllRows(false);}}>{label}</Button>)}
         </div>
         <Input placeholder="Buscar un canto en el mapa" aria-label="Buscar un canto en el mapa" value={query} onChange={e => setQuery(e.target.value)} />
-        <p className="my-2 text-xs text-ink/65">Usos por mes con servicios registrados. El tono más intenso indica tres o más usos. Un guion indica cero.</p>
+        <p className="my-2 text-xs text-ink/65" role="status">{heatRows.length} de {rows.length} cantos. Usos por mes con servicios registrados. El tono más intenso indica tres o más usos. Un guion indica cero.</p>
         <div className="max-h-96 overflow-auto">
-          <table className="w-full text-sm"><thead className="sticky top-0 z-10 bg-white"><tr><th className="text-left">Canto</th>{monthKeys.map(m => <th className="p-2" key={m}>{m.slice(5)}/{m.slice(2,4)}</th>)}</tr></thead>
-            <tbody>{heatRows.slice(0,allRows ? undefined : 10).map(({song}) => <tr key={song.id}>
-              <th className="sticky left-0 max-w-44 truncate bg-white p-2 text-left"><Link to={songPath(song)}>{song.title}</Link></th>
+          <table className="w-full text-sm"><thead className="sticky top-0 z-10 bg-white"><tr><th className="sticky left-0 bg-white px-2 text-left">Canto</th><th className="px-2">Total</th>{monthKeys.map(m => <th className="p-2" key={m}>{m.slice(5)}/{m.slice(2,4)}</th>)}</tr></thead>
+            <tbody>{heatRows.slice(0,allRows ? undefined : 10).map(({song,count}) => <tr key={song.id}>
+              <th className="sticky left-0 min-w-32 max-w-36 break-words bg-white p-2 text-left sm:max-w-56"><Link to={songPath(song)}>{song.title}</Link></th>
+              <td className="text-center font-bold text-ink">{count}</td>
               {monthKeys.map(m => { const n=monthly.get(song.id)?.[m] || 0;
                 return <td key={m} title={song.title+" · "+m+" · "+n} className="p-1 text-center"><span className={"block rounded-md p-2 "+(n>=3?"bg-amber-800 text-white":n===2?"bg-amber-300 text-zinc-950":n?"bg-amber-100 text-zinc-950":"bg-ink/5")}>{n || "—"}</span></td>;
               })}</tr>)}</tbody>
           </table>
         </div>
+        {!heatRows.length && <p className="py-3 text-sm text-ink/65">No hay cantos que coincidan con estos filtros.</p>}
         {heatRows.length > 10 && <Button variant="subtle" onClick={() => setAllRows(!allRows)}>{allRows ? "Mostrar menos" : "Ver todos (" + heatRows.length + ")"}</Button>}
       </Card>
       <Card>

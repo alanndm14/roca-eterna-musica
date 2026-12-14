@@ -524,3 +524,19 @@ html:not(.dark) input::placeholder, html:not(.dark) textarea::placeholder { colo
   .rehearsal-footer { position: sticky; bottom: 0; background: rgb(var(--color-stonewash)); padding-top: .4rem; }
   .rehearsal-footer p { display: none; }
 }
+
+/* Keep audit entries readable without horizontal scrolling. */
+@media (max-width: 767px) {
+  .audit-table, .audit-table tbody { display: block; }
+  .audit-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .audit-table tr { display: grid; grid-template-columns: 1fr auto; gap: .35rem; padding: .85rem 0; }
+  .audit-table td { display: block; grid-column: 1 / -1; overflow-wrap: anywhere; padding: 0; min-width: 0; }
+  .audit-table td:first-child { font-size: .75rem; }
+  .audit-table td:nth-child(2) { grid-column: 1; }
+  .audit-table td:nth-child(3) { grid-column: 2; }
+  .audit-table td:nth-child(5) { font-size: .8rem; }
+}
+@media (max-height: 485px) {
+  .song-form { overflow-y: auto; }
+  .song-form > [data-song-panel] { flex-shrink: 0; overflow-y: visible; }
+}

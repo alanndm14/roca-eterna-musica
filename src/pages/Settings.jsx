@@ -629,6 +629,25 @@ export function Settings() {
     setPushStatus("Service worker eliminado para esta app. Recarga la página y vuelve a activar notificaciones.");
   };
 
+  const [area,setArea] = useState("personal");
+  const [settingsQuery,setSettingsQuery] = useState("");
+  const [peopleQuery,setPeopleQuery] = useState("");
+  const fold = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const areas = [
+    ["personal","Mi cuenta","mis preferencias modo oscuro tema colores acento sesión cerrar nombre"],
+    ["alerts","Notificaciones","avisos recordatorios dispositivos permisos push diagnóstico"],
+    ["app","Aplicación","ayuda instalar actualizar actualización versión guía"],
+    isFullAdmin && ["church","Iglesia","institucional nombre logo líderes horarios categorías tipos de canto servicios tonalidad"],
+    (isFullAdmin || isEditor) && ["catalog","Repertorio","temas fusionar " + (isFullAdmin ? "importar csv archivos pdf buscar índice" : "")],
+    canManageAccess && ["access","Equipo","correos autorizados usuarios acceso permisos roles músicos coristas medios"],
+    isFullAdmin && ["verse","Versículo","biblia diario versículos"],
+    import.meta.env.DEV && isFullAdmin && ["dev","Desarrollo","demo"]
+  ].filter(Boolean);
+  const activeArea = areas.some(([id]) => id === area) ? area : "personal";
+  const matches = areas.filter(([,label,terms]) => fold(settingsQuery).split(/\s+/).every(word => fold(label + " " + terms).includes(word)));
+  const visiblePeople = userRows.filter(u => fold([u.displayName,u.email,u.role,u.role==="viewer" ? "consulta" : u.role==="admin" ? "administrador" : "",u.viewerType].join(" ")).includes(fold(peopleQuery)));
+
+
   return (
     <>
     <UpdateProgressOverlay
@@ -646,8 +665,21 @@ export function Settings() {
       onTest={sendSelfTestPush}
       isWorking={isUpdatingPush}
     />
-    <div className="settings-page grid min-w-0 max-w-full gap-5 overflow-x-hidden pb-10 xl:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]">
-      <div className="min-w-0 space-y-5">
+
+    <div className="settings-page space-y-4 pb-10">
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-ink">Ajustes de {profile?.preferredDisplayName || profile?.displayName || "mi cuenta"}</h2>
+          <Input type="search" className="sm:!w-80" aria-label="Buscar ajustes" placeholder="Buscar ajustes" value={settingsQuery} onChange={e => setSettingsQuery(e.target.value)}/>
+        </div>
+        <nav aria-label="Secciones de configuración" className="mt-3 flex flex-wrap gap-2">
+          {matches.map(([id,label]) => <Button key={id} aria-pressed={activeArea === id}
+            variant={activeArea === id ? "primary" : "subtle"} onClick={() => { setArea(id); setSettingsQuery(""); }}>{label}</Button>)}
+        </nav>
+        {settingsQuery && <p className="mt-2 text-sm text-ink/65" role="status">{matches.length ? "Elige una sección para ver sus ajustes." : "Sin resultados. Prueba otra palabra."}</p>}
+      </Card>
+
+<div hidden={activeArea !== "personal"} className="space-y-4">
         <Card>
           <div className="flex items-center gap-3">
             <Palette className="h-5 w-5 text-brass" />
@@ -680,462 +712,8 @@ export function Settings() {
             }}>Restaurar colores por defecto</Button>
           </div>
         </Card>
-
-        {isFullAdmin ? (
-        <Card>
-          <div className="flex items-center gap-3">
-            <ImageIcon className="h-5 w-5 text-brass" />
-            <h2 className="text-xl font-bold text-ink">Configuración institucional</h2>
-          </div>
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <Field label="Nombre de la iglesia">
-              <Input value={localSettings.churchName || ""} disabled={!isAdmin} onChange={(event) => updateSettings("churchName", event.target.value)} />
-            </Field>
-            <Field label="Nombre de la app">
-              <Input value={localSettings.appName || ""} disabled={!isAdmin} onChange={(event) => updateSettings("appName", event.target.value)} />
-            </Field>
-            <Field label="Logo para modo claro">
-              <Input value={localSettings.logoLightUrl || ""} disabled={!isAdmin} placeholder="/icons/roca-eterna-logo-light.png" onChange={(event) => updateSettings("logoLightUrl", event.target.value)} />
-              <p className="mt-2 text-xs leading-5 text-ink/55">Si el archivo esta en public/icons/logo.png, escribe /icons/logo.png. No es necesario escribir public/.</p>
-            </Field>
-            <Field label="Logo para modo oscuro">
-              <Input value={localSettings.logoDarkUrl || ""} disabled={!isAdmin} placeholder="/icons/roca-eterna-logo-dark.png" onChange={(event) => updateSettings("logoDarkUrl", event.target.value)} />
-            </Field>
-            <Field label="Texto alternativo del logo">
-              <Input value={localSettings.logoAltText || ""} disabled={!isAdmin} placeholder="Roca Eterna Música" onChange={(event) => updateSettings("logoAltText", event.target.value)} />
-            </Field>
-            <Field label="Preferencia de tonalidad">
-              <Select value={localSettings.keyPreference || "sharps"} disabled={!isAdmin} onChange={(event) => updateSettings("keyPreference", event.target.value)}>
-                <option value="sharps">Sostenidos (#)</option>
-                <option value="flats">Bemoles (b)</option>
-              </Select>
-            </Field>
-          </div>
-          <div className="mt-5 grid gap-4">
-            <EditableTextOptions
-              title="Líderes de adoración"
-              description="Estas opciones aparecen al crear o editar una programación. La opción para escribir otro nombre seguirá disponible."
-              values={localSettings.worshipLeaderOptions || []}
-              onChange={(values) => updateSettings("worshipLeaderOptions", values)}
-              placeholder="Nombre del líder"
-            />
-            <EditableServiceOptions
-              values={localSettings.serviceTypeOptions || []}
-              onChange={(values) => updateSettings("serviceTypeOptions", values)}
-            />
-            <EditableTextOptions
-              title="Tipos de canto"
-              description="Estas opciones aparecen al agregar, editar y filtrar cantos. Eliminar una opción no modifica los cantos que ya la usan."
-              values={localSettings.songCategoryOptions || []}
-              onChange={(values) => updateSettings("songCategoryOptions", values)}
-              placeholder="Ej. normal, himno, navidad"
-              trackRenames
-            />
-          </div>
-          <p className="mt-4 text-xs leading-5 text-ink/55">
-            Si tu logo es blanco/transparente, usa una version oscura para modo claro y una version clara para modo oscuro.
-          </p>
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <LogoPreview
-              title="Vista en modo claro"
-              logo={lightLogo}
-              source={lightLogoSource}
-              alt={localSettings.logoAltText || "Roca Eterna Música"}
-              onDiagnose={async () => setLogoTest(await diagnosePublicAsset(lightLogoSource, "image"))}
-            />
-            <LogoPreview
-              title="Vista en modo oscuro"
-              logo={darkLogo}
-              source={darkLogoSource}
-              alt={localSettings.logoAltText || "Roca Eterna Música"}
-              dark
-              onDiagnose={async () => setLogoTest(await diagnosePublicAsset(darkLogoSource, "image"))}
-            />
-          </div>
-          <FileDiagnosticPanel result={logoTest} />
-          {isAdmin ? (
-            <div className="mt-5">
-              <div className="flex flex-wrap gap-3">
-                <Button onClick={saveInstitutionalSettings} disabled={savingInstitutionalSettings}>
-                  <Save className="h-4 w-4" />{savingInstitutionalSettings ? "Guardando…" : "Guardar ajustes"}
-                </Button>
-                <Button variant="secondary" onClick={() => setLocalSettings((current) => ({ ...current, logoLightUrl: "", logoDarkUrl: "", logoAltText: "" }))}>Restaurar logo por defecto</Button>
-              </div>
-              {settingsSaveStatus ? (
-                <p className="mt-3 rounded-xl bg-brass/10 px-3 py-2 text-sm font-semibold text-brass">{settingsSaveStatus}</p>
-              ) : null}
-            </div>
-          ) : null}
-        </Card>
-        ) : null}
-
-        {isFullAdmin ? <DailyVerseSettings profile={profile} logAuditEvent={logAuditEvent} /> : null}
-
-        {isFullAdmin || isEditor ? (
-        <Card>
-          <div className="flex items-center gap-3">
-            <Tags className="h-5 w-5 text-brass" />
-            <h2 className="text-xl font-bold text-ink">Temas del repertorio</h2>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={() => setShowThemes((current) => !current)}>
-              {showThemes ? "Ocultar temas" : "Mostrar temas"}
-            </Button>
-            <span className="text-sm font-semibold text-ink/55">{themeRows.length} temas visibles</span>
-          </div>
-          {showThemes ? (
-          <>
-          <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_220px_320px]">
-            <Input placeholder="Buscar tema" value={themeQuery} onChange={(event) => setThemeQuery(event.target.value)} />
-            <Select value={themeFilter} onChange={(event) => setThemeFilter(event.target.value)}>
-              <option value="all">Todos</option>
-              <option value="official">Oficiales</option>
-              <option value="detected">Detectados</option>
-              <option value="active">Activos</option>
-              <option value="inactive">Inactivos</option>
-              <option value="duplicates">Posibles duplicados</option>
-            </Select>
-            {isAdmin ? (
-              <div className="flex gap-2">
-                <Input placeholder="Nuevo tema" value={newTheme} onChange={(event) => setNewTheme(event.target.value)} />
-                <Button onClick={async () => {
-                  await saveTheme({ name: newTheme, active: true });
-                  setNewTheme("");
-                }}>Agregar</Button>
-              </div>
-            ) : null}
-          </div>
-          <div className="mt-3 overflow-x-auto rounded-2xl border border-ink/10 bg-white dark:border-white/10 dark:bg-white/5">
-            <table className="min-w-[820px] w-full text-left text-sm">
-              <thead className="border-b border-ink/10 bg-ink/5 text-xs uppercase tracking-wide text-ink/45 dark:border-white/10 dark:bg-white/5 dark:text-white/50">
-                <tr>
-                  <th className="px-3 py-3">Tema</th>
-                  <th className="px-3 py-3">Estado</th>
-                  <th className="px-3 py-3">Cantos</th>
-                  <th className="px-3 py-3">Tipo</th>
-                  <th className="px-3 py-3 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {themeRows.map((theme) => (
-                  <tr key={theme.id || theme.name} className="border-b border-ink/10 last:border-b-0 hover:bg-ink/5 dark:border-white/10 dark:hover:bg-white/5">
-                    <td className="px-3 py-3">
-                      {editingTheme?.id === theme.id ? (
-                        <Input value={editingTheme.name} onChange={(event) => setEditingTheme((current) => ({ ...current, name: event.target.value }))} />
-                      ) : (
-                        <span className="font-semibold text-ink">{theme.name}</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3">
-                      <span className={`rounded-full px-2 py-1 text-xs font-bold ${theme.active === false ? "bg-ink/10 text-ink/55 dark:bg-white/10 dark:text-white/60" : "bg-brass/15 text-brass"}`}>
-                        {theme.active === false ? "Inactivo" : "Activo"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-ink/60">{theme.count}</td>
-                    <td className="px-3 py-3 text-ink/60">{theme.detectedOnly ? "Detectado automaticamente" : "Oficial"}</td>
-                    <td className="px-3 py-3">
-                      {isAdmin ? (
-                        <div className="flex flex-wrap justify-end gap-2">
-                          {editingTheme?.id === theme.id ? (
-                            <>
-                              <Button onClick={async () => {
-                                await saveTheme(editingTheme);
-                                setEditingTheme(null);
-                              }}>Guardar</Button>
-                              <Button variant="subtle" onClick={() => setEditingTheme(null)}>Cancelar</Button>
-                            </>
-                          ) : theme.detectedOnly ? (
-                            <>
-                              <Button variant="secondary" onClick={() => saveTheme({ name: theme.name, active: true })}>Convertir</Button>
-                              <Button variant="secondary" onClick={() => {
-                                setMergeThemeSource(theme);
-                                setMergeThemeTarget("");
-                              }}>Fusionar</Button>
-                              <Button variant="danger" onClick={() => saveTheme({ name: theme.name, active: false, ignored: true })}>Ignorar</Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button variant="secondary" onClick={() => setEditingTheme(theme)}>Editar</Button>
-                              <Button variant="secondary" onClick={() => saveTheme({ ...theme, active: theme.active === false })}>
-                                {theme.active !== false ? "Desactivar" : "Activar"}
-                              </Button>
-                              <Button variant="subtle" onClick={() => {
-                                setMergeThemeSource(theme);
-                                setMergeThemeTarget("");
-                              }}>Fusionar</Button>
-                            </>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-ink/40">Solo lectura</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!themeRows.length ? (
-              <div className="p-6 text-center text-sm font-semibold text-ink/50">No hay temas con esos filtros.</div>
-            ) : null}
-          </div>
-          </>
-          ) : null}
-        </Card>
-        ) : null}
-
-        <Modal open={Boolean(mergeThemeSource)} title="Fusionar tema" onClose={() => setMergeThemeSource(null)}>
-          <div className="space-y-4">
-            <p className="text-sm leading-6 text-ink/60">
-              El tema <strong>{mergeThemeSource?.name}</strong> se reemplazara por el tema oficial que elijas.
-            </p>
-            <Field label="Tema destino">
-              <Select value={mergeThemeTarget} onChange={(event) => setMergeThemeTarget(event.target.value)}>
-                <option value="">Selecciona un tema oficial</option>
-                {themeRows.filter((target) => target.name !== mergeThemeSource?.name && !target.detectedOnly).map((target) => (
-                  <option key={target.id || target.name} value={target.name}>{target.name}</option>
-                ))}
-              </Select>
-            </Field>
-            <div className="flex flex-wrap justify-end gap-3">
-              <Button variant="subtle" onClick={() => setMergeThemeSource(null)}>Cancelar</Button>
-              <Button disabled={!mergeThemeTarget} onClick={async () => {
-                await mergeTheme(mergeThemeSource.name, mergeThemeTarget);
-                setMergeThemeSource(null);
-                setMergeThemeTarget("");
-              }}>Fusionar</Button>
-            </div>
-          </div>
-        </Modal>
-
-        {isFullAdmin ? (
-        <Card>
-          <div className="flex items-center gap-3">
-            <Upload className="h-5 w-5 text-brass" />
-            <h2 className="text-xl font-bold text-ink">Importar repertorio</h2>
-          </div>
-          <p className="mt-1 text-sm text-ink/55">
-            Pega CSV/TSV con columnas: id, nombre, tema, otros_temas, categoria, cantado, tonalidad, capo, tonalidad_con_capo, cambio_de_tono, revision_musical, revision_keynote, revision_pdf, formato, comentario.
-          </p>
-          <div className="mt-5 grid gap-4">
-            <Field label="Archivo CSV / TSV">
-              <div className="flex flex-wrap items-center gap-3">
-                <input id="repertoire-file" className="sr-only" type="file" accept=".csv,.tsv,.txt" onChange={(event) => handleFile(event.target.files?.[0])} />
-                <label htmlFor="repertoire-file" className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl bg-white px-4 py-2 text-sm font-semibold text-ink shadow-soft ring-1 ring-ink/10 transition hover:ring-ink/25">
-                  Seleccionar archivo
-                </label>
-                <span className="text-sm text-ink/55">{fileName || "Ningun archivo seleccionado"}</span>
-              </div>
-            </Field>
-            <Field label="Texto CSV / TSV">
-              <Textarea value={importText} onChange={(event) => setImportText(event.target.value)} placeholder="Pega aqui tu tabla..." />
-            </Field>
-            <div className="grid gap-3 md:grid-cols-[220px_1fr] md:items-center">
-              <Field label="Duplicados por nombre">
-                <Select value={importMode} onChange={(event) => setImportMode(event.target.value)}>
-                  <option value="skip">Omitir existentes</option>
-                  <option value="update">Actualizar existentes</option>
-                </Select>
-              </Field>
-              <div className="rounded-2xl bg-ink/5 p-4 text-sm text-ink/62">
-                {!importText.trim() ? (
-                  "Pega tu tabla o sube un archivo para previsualizar la importacion."
-                ) : (
-                  <span>
-                    Detectados <strong>{importSummary.detected}</strong> - Nuevos <strong>{importSummary.news}</strong> - Duplicados <strong>{importSummary.duplicates}</strong> - Con errores <strong>{parsedImport.errors.length}</strong>
-                  </span>
-                )}
-              </div>
-            </div>
-            {parsedImport.songs.length ? (
-              <div className="max-h-72 overflow-auto rounded-2xl border border-ink/10 bg-white">
-                <div className="grid grid-cols-[1.3fr_1fr_100px_90px] gap-3 border-b border-ink/10 p-3 text-xs font-bold uppercase tracking-wide text-ink/45">
-                  <span>Nombre</span><span>Tema</span><span>Tono</span><span>Capo</span>
-                </div>
-                {parsedImport.songs.slice(0, 10).map((song) => (
-                  <div key={song.importId} className="grid grid-cols-[1.3fr_1fr_100px_90px] gap-3 border-b border-ink/10 p-3 text-sm last:border-b-0">
-                    <span className="font-semibold text-ink">{song.title}</span>
-                    <span className="text-ink/60">{song.mainTheme || "--"}</span>
-                    <span className="text-ink/60">{song.mainKey || "--"} / {song.keyWithCapo || "--"}</span>
-                    <span className="text-ink/60">{song.capo || 0}</span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            {parsedImport.errors.length ? (
-              <div className="max-h-44 overflow-auto rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                <p className="font-bold">Errores detectados</p>
-                {parsedImport.errors.slice(0, 8).map((error, index) => (
-                  <p key={`${error.row}-${index}`}>Fila {error.row}: {error.message}</p>
-                ))}
-              </div>
-            ) : null}
-            {isAdmin ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <Button onClick={async () => setImportResult(await importSongs(parsedImport.songs, importMode))} disabled={!parsedImport.songs.length}>
-                  Importar cantos
-                </Button>
-                {importResult ? (
-                  <span className="text-sm font-semibold text-ink/60">
-                    Creados {importResult.created}, actualizados {importResult.updated}, omitidos {importResult.skipped}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        </Card>
-        ) : null}
-
-        {isFullAdmin ? (
-        <Card>
-          <div className="flex items-center gap-3">
-            <FileSearch className="h-5 w-5 text-brass" />
-            <h2 className="text-xl font-bold text-ink">Busqueda dentro de PDFs locales</h2>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-ink/60">
-            Indexa PDFs accesibles desde public/pdfs. No muestra letras completas; guarda texto normalizado para encontrar cantos por palabras.
-          </p>
-          <label className="mt-4 flex items-start gap-3 rounded-2xl border border-brass/25 bg-brass/10 p-4 text-sm font-semibold text-ink">
-            <input className="mt-1" type="checkbox" checked={enablePdfOcr} onChange={(event) => setEnablePdfOcr(event.target.checked)} disabled={isIndexingPdfs} />
-            <span>
-              Usar OCR automático gratuito para PDFs escaneados
-              <span className="mt-1 block text-xs font-medium text-ink/55">
-                Se ejecuta en este navegador con Tesseract.js. Puede tardar varios minutos si hay muchos cantos.
-              </span>
-            </span>
-          </label>
-          <label className="mt-3 flex items-start gap-3 rounded-2xl bg-ink/5 p-3 text-sm font-semibold text-ink/70">
-            <input className="mt-1" type="checkbox" checked={forcePdfReindex} onChange={(event) => setForcePdfReindex(event.target.checked)} disabled={isIndexingPdfs} />
-            <span>Forzar reindexación aunque el PDF no haya cambiado</span>
-          </label>
-          <Button className="mt-4" variant="secondary" isLoading={isIndexingPdfs} disabled={isIndexingPdfs} onClick={runPdfIndex}>
-            <FileSearch className="h-4 w-4" />
-            {isIndexingPdfs ? "Indexando PDFs..." : forcePdfReindex ? "Forzar reindexación completa" : "Indexar únicamente faltantes"}
-          </Button>
-          {pdfIndexProgress ? (
-            <div className="mt-4 rounded-2xl border border-ink/10 bg-ink/5 p-4">
-              <div className="flex items-center justify-between gap-3 text-sm font-semibold text-ink/70">
-                <span>{isIndexingPdfs ? "Indexando PDFs..." : "Proceso terminado"}</span>
-                <span>{pdfIndexProgress.current || 0} / {pdfIndexProgress.total || 0}</span>
-              </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white">
-                <div className="h-full rounded-full bg-brass transition-all" style={{ width: `${pdfIndexProgress.total ? Math.round(((pdfIndexProgress.current || 0) / pdfIndexProgress.total) * 100) : 0}%` }} />
-              </div>
-              <p className="mt-3 text-sm text-ink/55">{pdfIndexProgress.songTitle ? `Procesando: ${pdfIndexProgress.songTitle}` : "Preparando indice..."}</p>
-              {pdfIndexProgress.ocrProgress ? (
-                <p className="mt-1 text-xs font-semibold text-brass">
-                  OCR página {pdfIndexProgress.ocrProgress.pageNumber || "-"} de {pdfIndexProgress.ocrProgress.totalPages || "-"} · {pdfIndexProgress.ocrProgress.phase || "leyendo"} {pdfIndexProgress.ocrProgress.progress ? `${Math.round(pdfIndexProgress.ocrProgress.progress * 100)}%` : ""}
-                </p>
-              ) : null}
-              {pdfIndexProgress.pdfPath ? <p className="mt-1 break-all text-xs text-ink/45">PDF: {pdfIndexProgress.pdfPath}</p> : null}
-              <p className="mt-2 text-xs font-semibold text-ink/50">
-                Encontrados {pdfIndexProgress.found || 0} - Indexados {pdfIndexProgress.indexed || 0} - Reutilizados {pdfIndexProgress.reused || 0} - OCR {(pdfIndexProgress.ocrItems || []).length} - Sin texto {pdfIndexProgress.noText || 0} - No encontrados {pdfIndexProgress.missing || 0} - Errores {pdfIndexProgress.failed || 0}
-              </p>
-            </div>
-          ) : null}
-          {pdfIndexResult ? (
-            <PdfIndexSummary result={pdfIndexResult} />
-          ) : null}
-        </Card>
-        ) : null}
-
-        {canManageAccess ? (
-          <Card data-tour="settings-access" className="overflow-hidden">
-            <h2 className="text-xl font-bold text-ink">Correos autorizados</h2>
-            <p className="mt-1 text-sm text-ink/55">Autoriza correos antes de que entren con Google. Los usuarios reales aparecen después de iniciar sesión.</p>
-            <div className="mt-5 rounded-2xl border border-ink/10 bg-ink/[0.03] p-3">
-              <div className="grid gap-3 lg:grid-cols-2">
-                <Input placeholder="correo@gmail.com" value={newUser.email} onChange={(event) => setNewUser((current) => ({ ...current, email: event.target.value }))} />
-                <Input placeholder="Nombre visible" value={newUser.displayName} onChange={(event) => setNewUser((current) => ({ ...current, displayName: event.target.value }))} />
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <Select className="w-full sm:w-40" value={newUser.role} onChange={(event) => setNewUser((current) => ({ ...current, role: event.target.value }))}>
-                  <option value="viewer">viewer</option>
-                  <option value="editor">editor</option>
-                  <option value="admin">admin</option>
-                </Select>
-                {newUser.role === "viewer" ? (
-                  <Select className="w-full sm:w-44" value={newUser.viewerType || "corista"} onChange={(event) => setNewUser((current) => ({ ...current, viewerType: event.target.value }))}>
-                    <option value="corista">Corista</option>
-                    <option value="musico">Músico</option>
-                    <option value="medios">Medios</option>
-                  </Select>
-                ) : null}
-                <Button className="w-full sm:w-auto" onClick={async () => {
-                  if (!newUser.email) return;
-                  await saveAccessUser(newUser);
-                  setNewUser({ email: "", displayName: "", role: "viewer", viewerType: "corista", active: true });
-                }}>
-                  <UserPlus className="h-4 w-4" />
-                  Agregar
-                </Button>
-              </div>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              {userRows.map((user) => (
-                <div key={user.id || user.email} className="rounded-2xl bg-ink/5 p-4">
-                  <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-ink">{user.displayName || user.email}</p>
-                      <p className="break-all text-sm text-ink/55">{user.email}</p>
-                      <p className="text-xs text-ink/45">Última conexión: {formatAccessDate(user.lastSeenAt || user.lastLoginAt || user.lastLogin)}</p>
-                      <p className="text-xs text-ink/45">Desconexión: {formatExactDate(user.lastDisconnectedAt, "Sin desconexión registrada")}</p>
-                    </div>
-                    <span className="shrink-0 text-sm font-semibold text-ink/60">{statusForUser(user)}</span>
-                  </div>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-                    <Select value={user.role || "viewer"} onChange={(event) => saveAccessUser({ ...user, role: event.target.value })}>
-                      <option value="viewer">viewer</option>
-                      <option value="editor">editor</option>
-                      <option value="admin">admin</option>
-                    </Select>
-                    {user.role === "viewer" ? (
-                      <Select
-                        value={user.viewerType || "corista"}
-                        onChange={(event) => saveAccessUser({ ...user, viewerType: event.target.value })}
-                        aria-label={`Perfil viewer de ${user.email}`}
-                      >
-                        <option value="corista">Corista</option>
-                        <option value="musico">Músico</option>
-                        <option value="medios">Medios</option>
-                      </Select>
-                    ) : <div className="hidden xl:block" />}
-                    <Button variant={user.active !== false ? "secondary" : "danger"} onClick={() => saveAccessUser({ ...user, active: user.active === false })}>
-                      {user.active !== false ? "Activo" : "Inactivo"}
-                    </Button>
-                    <Button variant="danger" onClick={() => deleteAccessUser(user)}>
-                      <Trash2 className="h-4 w-4" />
-                      Eliminar
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        ) : null}
-
-        {import.meta.env.DEV && isFullAdmin ? (
-          <Card>
-            <div className="flex items-center gap-3">
-              <Database className="h-5 w-5 text-brass" />
-              <h2 className="text-xl font-bold text-ink">Herramientas de desarrollo</h2>
-            </div>
-            <p className="mt-2 text-sm leading-6 text-ink/60">
-              Ya tienes repertorio real. Cargar datos de ejemplo puede duplicar o ensuciar la base.
-            </p>
-            <Button
-              variant="secondary"
-              className="mt-4"
-              onClick={() => confirm("Ya tienes repertorio real. Cargar datos de ejemplo puede duplicar o ensuciar la base. Continuar?") && seedExampleData()}
-            >
-              <Database className="h-4 w-4" />
-              Cargar datos de ejemplo
-            </Button>
-          </Card>
-        ) : null}
-      </div>
-
-      <aside className="min-w-0 space-y-5">
+</div>
+<div hidden={activeArea !== "personal"} className="space-y-4">
         <Card>
           <h2 className="text-xl font-bold text-ink">Mi sesión</h2>
           <dl className="mt-4 space-y-3 text-sm">
@@ -1149,16 +727,8 @@ export function Settings() {
             Cerrar sesión
           </Button>
         </Card>
-
-        <Card>
-          <h2 className="text-xl font-bold text-ink">Ayuda</h2>
-          <p className="mt-3 text-sm leading-6 text-ink/60">Abre de nuevo la guía interactiva para repasar como usar cada sección de la app.</p>
-          <Button className="mt-4 w-full" variant="secondary" onClick={() => window.dispatchEvent(new Event("roca-eterna-open-guide"))}>
-            <HelpCircle className="h-4 w-4" />
-            Ver guía otra vez
-          </Button>
-        </Card>
-
+</div>
+<div hidden={activeArea !== "alerts"} className="space-y-4">
         <Card>
           <h2 className="flex items-center gap-2 text-xl font-bold text-ink"><BellRing className="h-5 w-5 text-brass" />Notificaciones</h2>
           <p className="mt-3 text-sm leading-6 text-ink/60">
@@ -1461,30 +1031,8 @@ export function Settings() {
             </>
           ) : null}
         </Card>
-
-        <Card>
-          <div className="flex items-start gap-3">
-            <div className="rounded-2xl bg-brass/12 p-3 text-brass">
-              <Download className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-ink">Instalar app</h2>
-              <p className="mt-2 text-sm leading-6 text-ink/60">
-                Instala Roca Eterna Música para abrirla como app en tu celular o computadora.
-              </p>
-            </div>
-          </div>
-          <Button className="mt-4 w-full" variant="secondary" onClick={installApp} disabled={isStandalone}>
-            {isStandalone ? "App instalada" : "Instalar app"}
-          </Button>
-          {installStatus ? <p className="mt-3 rounded-2xl bg-ink/5 p-3 text-sm text-ink/65">{installStatus}</p> : null}
-          {!installPromptEvent && !isStandalone ? (
-            <p className="mt-3 text-xs leading-5 text-ink/55">
-              Si el botón no abre un permiso de instalación, usa el menú del navegador y elige Instalar app o Agregar a pantalla principal.
-            </p>
-          ) : null}
-        </Card>
-
+</div>
+<div hidden={activeArea !== "app"} className="space-y-4">
         {!isViewer ? (
         <Card>
           <h2 className="text-xl font-bold text-ink">Actualizar app</h2>
@@ -1509,8 +1057,504 @@ export function Settings() {
           {updateStatus ? <p className="mt-3 rounded-2xl bg-ink/5 p-3 text-sm text-ink/65">{updateStatus}</p> : null}
         </Card>
         ) : null}
+</div>
+<div hidden={activeArea !== "app"} className="space-y-4">
+        <Card>
+          <div className="flex items-start gap-3">
+            <div className="rounded-2xl bg-brass/12 p-3 text-brass">
+              <Download className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-ink">Instalar app</h2>
+              <p className="mt-2 text-sm leading-6 text-ink/60">
+                Instala Roca Eterna Música para abrirla como app en tu celular o computadora.
+              </p>
+            </div>
+          </div>
+          <Button className="mt-4 w-full" variant="secondary" onClick={installApp} disabled={isStandalone}>
+            {isStandalone ? "App instalada" : "Instalar app"}
+          </Button>
+          {installStatus ? <p className="mt-3 rounded-2xl bg-ink/5 p-3 text-sm text-ink/65">{installStatus}</p> : null}
+          {!installPromptEvent && !isStandalone ? (
+            <p className="mt-3 text-xs leading-5 text-ink/55">
+              Si el botón no abre un permiso de instalación, usa el menú del navegador y elige Instalar app o Agregar a pantalla principal.
+            </p>
+          ) : null}
+        </Card>
+</div>
+<div hidden={activeArea !== "app"} className="space-y-4">
+        <Card>
+          <h2 className="text-xl font-bold text-ink">Ayuda</h2>
+          <p className="mt-3 text-sm leading-6 text-ink/60">Abre de nuevo la guía interactiva para repasar como usar cada sección de la app.</p>
+          <Button className="mt-4 w-full" variant="secondary" onClick={() => window.dispatchEvent(new Event("roca-eterna-open-guide"))}>
+            <HelpCircle className="h-4 w-4" />
+            Ver guía otra vez
+          </Button>
+        </Card>
+</div>
+<div hidden={activeArea !== "church"} className="space-y-4">
+        {isFullAdmin ? (
+        <Card>
+          <div className="flex items-center gap-3">
+            <ImageIcon className="h-5 w-5 text-brass" />
+            <h2 className="text-xl font-bold text-ink">Configuración institucional</h2>
+          </div>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <Field label="Nombre de la iglesia">
+              <Input value={localSettings.churchName || ""} disabled={!isAdmin} onChange={(event) => updateSettings("churchName", event.target.value)} />
+            </Field>
+            <Field label="Nombre de la app">
+              <Input value={localSettings.appName || ""} disabled={!isAdmin} onChange={(event) => updateSettings("appName", event.target.value)} />
+            </Field>
+            <Field label="Logo para modo claro">
+              <Input value={localSettings.logoLightUrl || ""} disabled={!isAdmin} placeholder="/icons/roca-eterna-logo-light.png" onChange={(event) => updateSettings("logoLightUrl", event.target.value)} />
+              <p className="mt-2 text-xs leading-5 text-ink/55">Si el archivo esta en public/icons/logo.png, escribe /icons/logo.png. No es necesario escribir public/.</p>
+            </Field>
+            <Field label="Logo para modo oscuro">
+              <Input value={localSettings.logoDarkUrl || ""} disabled={!isAdmin} placeholder="/icons/roca-eterna-logo-dark.png" onChange={(event) => updateSettings("logoDarkUrl", event.target.value)} />
+            </Field>
+            <Field label="Texto alternativo del logo">
+              <Input value={localSettings.logoAltText || ""} disabled={!isAdmin} placeholder="Roca Eterna Música" onChange={(event) => updateSettings("logoAltText", event.target.value)} />
+            </Field>
+            <Field label="Preferencia de tonalidad">
+              <Select value={localSettings.keyPreference || "sharps"} disabled={!isAdmin} onChange={(event) => updateSettings("keyPreference", event.target.value)}>
+                <option value="sharps">Sostenidos (#)</option>
+                <option value="flats">Bemoles (b)</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="mt-5 grid gap-4">
+            <EditableTextOptions
+              title="Líderes de adoración"
+              description="Estas opciones aparecen al crear o editar una programación. La opción para escribir otro nombre seguirá disponible."
+              values={localSettings.worshipLeaderOptions || []}
+              onChange={(values) => updateSettings("worshipLeaderOptions", values)}
+              placeholder="Nombre del líder"
+            />
+            <EditableServiceOptions
+              values={localSettings.serviceTypeOptions || []}
+              onChange={(values) => updateSettings("serviceTypeOptions", values)}
+            />
+            <EditableTextOptions
+              title="Tipos de canto"
+              description="Estas opciones aparecen al agregar, editar y filtrar cantos. Eliminar una opción no modifica los cantos que ya la usan."
+              values={localSettings.songCategoryOptions || []}
+              onChange={(values) => updateSettings("songCategoryOptions", values)}
+              placeholder="Ej. normal, himno, navidad"
+              trackRenames
+            />
+          </div>
+          <p className="mt-4 text-xs leading-5 text-ink/55">
+            Si tu logo es blanco/transparente, usa una version oscura para modo claro y una version clara para modo oscuro.
+          </p>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <LogoPreview
+              title="Vista en modo claro"
+              logo={lightLogo}
+              source={lightLogoSource}
+              alt={localSettings.logoAltText || "Roca Eterna Música"}
+              onDiagnose={async () => setLogoTest(await diagnosePublicAsset(lightLogoSource, "image"))}
+            />
+            <LogoPreview
+              title="Vista en modo oscuro"
+              logo={darkLogo}
+              source={darkLogoSource}
+              alt={localSettings.logoAltText || "Roca Eterna Música"}
+              dark
+              onDiagnose={async () => setLogoTest(await diagnosePublicAsset(darkLogoSource, "image"))}
+            />
+          </div>
+          <FileDiagnosticPanel result={logoTest} />
+          {isAdmin ? (
+            <div className="mt-5">
+              <div className="flex flex-wrap gap-3">
+                <Button onClick={saveInstitutionalSettings} disabled={savingInstitutionalSettings}>
+                  <Save className="h-4 w-4" />{savingInstitutionalSettings ? "Guardando…" : "Guardar ajustes"}
+                </Button>
+                <Button variant="secondary" onClick={() => setLocalSettings((current) => ({ ...current, logoLightUrl: "", logoDarkUrl: "", logoAltText: "" }))}>Restaurar logo por defecto</Button>
+              </div>
+              {settingsSaveStatus ? (
+                <p className="mt-3 rounded-xl bg-brass/10 px-3 py-2 text-sm font-semibold text-brass">{settingsSaveStatus}</p>
+              ) : null}
+            </div>
+          ) : null}
+        </Card>
+        ) : null}
+</div>
+<div hidden={activeArea !== "catalog"} className="space-y-4">
+        {isFullAdmin || isEditor ? (
+        <Card>
+          <div className="flex items-center gap-3">
+            <Tags className="h-5 w-5 text-brass" />
+            <h2 className="text-xl font-bold text-ink">Temas del repertorio</h2>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={() => setShowThemes((current) => !current)}>
+              {showThemes ? "Ocultar temas" : "Mostrar temas"}
+            </Button>
+            <span className="text-sm font-semibold text-ink/55">{themeRows.length} temas visibles</span>
+          </div>
+          {showThemes ? (
+          <>
+          <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_220px_320px]">
+            <Input placeholder="Buscar tema" value={themeQuery} onChange={(event) => setThemeQuery(event.target.value)} />
+            <Select value={themeFilter} onChange={(event) => setThemeFilter(event.target.value)}>
+              <option value="all">Todos</option>
+              <option value="official">Oficiales</option>
+              <option value="detected">Detectados</option>
+              <option value="active">Activos</option>
+              <option value="inactive">Inactivos</option>
+              <option value="duplicates">Posibles duplicados</option>
+            </Select>
+            {isAdmin ? (
+              <div className="flex gap-2">
+                <Input placeholder="Nuevo tema" value={newTheme} onChange={(event) => setNewTheme(event.target.value)} />
+                <Button onClick={async () => {
+                  await saveTheme({ name: newTheme, active: true });
+                  setNewTheme("");
+                }}>Agregar</Button>
+              </div>
+            ) : null}
+          </div>
+          <div className="mt-3 overflow-x-auto rounded-2xl border border-ink/10 bg-white dark:border-white/10 dark:bg-white/5">
+            <table className="min-w-[820px] w-full text-left text-sm">
+              <thead className="border-b border-ink/10 bg-ink/5 text-xs uppercase tracking-wide text-ink/45 dark:border-white/10 dark:bg-white/5 dark:text-white/50">
+                <tr>
+                  <th className="px-3 py-3">Tema</th>
+                  <th className="px-3 py-3">Estado</th>
+                  <th className="px-3 py-3">Cantos</th>
+                  <th className="px-3 py-3">Tipo</th>
+                  <th className="px-3 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {themeRows.map((theme) => (
+                  <tr key={theme.id || theme.name} className="border-b border-ink/10 last:border-b-0 hover:bg-ink/5 dark:border-white/10 dark:hover:bg-white/5">
+                    <td className="px-3 py-3">
+                      {editingTheme?.id === theme.id ? (
+                        <Input value={editingTheme.name} onChange={(event) => setEditingTheme((current) => ({ ...current, name: event.target.value }))} />
+                      ) : (
+                        <span className="font-semibold text-ink">{theme.name}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className={`rounded-full px-2 py-1 text-xs font-bold ${theme.active === false ? "bg-ink/10 text-ink/55 dark:bg-white/10 dark:text-white/60" : "bg-brass/15 text-brass"}`}>
+                        {theme.active === false ? "Inactivo" : "Activo"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-ink/60">{theme.count}</td>
+                    <td className="px-3 py-3 text-ink/60">{theme.detectedOnly ? "Detectado automaticamente" : "Oficial"}</td>
+                    <td className="px-3 py-3">
+                      {isAdmin ? (
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {editingTheme?.id === theme.id ? (
+                            <>
+                              <Button onClick={async () => {
+                                await saveTheme(editingTheme);
+                                setEditingTheme(null);
+                              }}>Guardar</Button>
+                              <Button variant="subtle" onClick={() => setEditingTheme(null)}>Cancelar</Button>
+                            </>
+                          ) : theme.detectedOnly ? (
+                            <>
+                              <Button variant="secondary" onClick={() => saveTheme({ name: theme.name, active: true })}>Convertir</Button>
+                              <Button variant="secondary" onClick={() => {
+                                setMergeThemeSource(theme);
+                                setMergeThemeTarget("");
+                              }}>Fusionar</Button>
+                              <Button variant="danger" onClick={() => saveTheme({ name: theme.name, active: false, ignored: true })}>Ignorar</Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button variant="secondary" onClick={() => setEditingTheme(theme)}>Editar</Button>
+                              <Button variant="secondary" onClick={() => saveTheme({ ...theme, active: theme.active === false })}>
+                                {theme.active !== false ? "Desactivar" : "Activar"}
+                              </Button>
+                              <Button variant="subtle" onClick={() => {
+                                setMergeThemeSource(theme);
+                                setMergeThemeTarget("");
+                              }}>Fusionar</Button>
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-ink/40">Solo lectura</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!themeRows.length ? (
+              <div className="p-6 text-center text-sm font-semibold text-ink/50">No hay temas con esos filtros.</div>
+            ) : null}
+          </div>
+          </>
+          ) : null}
+        </Card>
+        ) : null}
 
-      </aside>
+        <Modal open={Boolean(mergeThemeSource)} title="Fusionar tema" onClose={() => setMergeThemeSource(null)}>
+          <div className="space-y-4">
+            <p className="text-sm leading-6 text-ink/60">
+              El tema <strong>{mergeThemeSource?.name}</strong> se reemplazara por el tema oficial que elijas.
+            </p>
+            <Field label="Tema destino">
+              <Select value={mergeThemeTarget} onChange={(event) => setMergeThemeTarget(event.target.value)}>
+                <option value="">Selecciona un tema oficial</option>
+                {themeRows.filter((target) => target.name !== mergeThemeSource?.name && !target.detectedOnly).map((target) => (
+                  <option key={target.id || target.name} value={target.name}>{target.name}</option>
+                ))}
+              </Select>
+            </Field>
+            <div className="flex flex-wrap justify-end gap-3">
+              <Button variant="subtle" onClick={() => setMergeThemeSource(null)}>Cancelar</Button>
+              <Button disabled={!mergeThemeTarget} onClick={async () => {
+                await mergeTheme(mergeThemeSource.name, mergeThemeTarget);
+                setMergeThemeSource(null);
+                setMergeThemeTarget("");
+              }}>Fusionar</Button>
+            </div>
+          </div>
+        </Modal>
+
+        {isFullAdmin ? (
+        <Card>
+          <div className="flex items-center gap-3">
+            <Upload className="h-5 w-5 text-brass" />
+            <h2 className="text-xl font-bold text-ink">Importar repertorio</h2>
+          </div>
+          <p className="mt-1 text-sm text-ink/55">
+            Pega CSV/TSV con columnas: id, nombre, tema, otros_temas, categoria, cantado, tonalidad, capo, tonalidad_con_capo, cambio_de_tono, revision_musical, revision_keynote, revision_pdf, formato, comentario.
+          </p>
+          <div className="mt-5 grid gap-4">
+            <Field label="Archivo CSV / TSV">
+              <div className="flex flex-wrap items-center gap-3">
+                <input id="repertoire-file" className="sr-only" type="file" accept=".csv,.tsv,.txt" onChange={(event) => handleFile(event.target.files?.[0])} />
+                <label htmlFor="repertoire-file" className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl bg-white px-4 py-2 text-sm font-semibold text-ink shadow-soft ring-1 ring-ink/10 transition hover:ring-ink/25">
+                  Seleccionar archivo
+                </label>
+                <span className="text-sm text-ink/55">{fileName || "Ningun archivo seleccionado"}</span>
+              </div>
+            </Field>
+            <Field label="Texto CSV / TSV">
+              <Textarea value={importText} onChange={(event) => setImportText(event.target.value)} placeholder="Pega aqui tu tabla..." />
+            </Field>
+            <div className="grid gap-3 md:grid-cols-[220px_1fr] md:items-center">
+              <Field label="Duplicados por nombre">
+                <Select value={importMode} onChange={(event) => setImportMode(event.target.value)}>
+                  <option value="skip">Omitir existentes</option>
+                  <option value="update">Actualizar existentes</option>
+                </Select>
+              </Field>
+              <div className="rounded-2xl bg-ink/5 p-4 text-sm text-ink/62">
+                {!importText.trim() ? (
+                  "Pega tu tabla o sube un archivo para previsualizar la importacion."
+                ) : (
+                  <span>
+                    Detectados <strong>{importSummary.detected}</strong> - Nuevos <strong>{importSummary.news}</strong> - Duplicados <strong>{importSummary.duplicates}</strong> - Con errores <strong>{parsedImport.errors.length}</strong>
+                  </span>
+                )}
+              </div>
+            </div>
+            {parsedImport.songs.length ? (
+              <div className="max-h-72 overflow-auto rounded-2xl border border-ink/10 bg-white">
+                <div className="grid grid-cols-[1.3fr_1fr_100px_90px] gap-3 border-b border-ink/10 p-3 text-xs font-bold uppercase tracking-wide text-ink/45">
+                  <span>Nombre</span><span>Tema</span><span>Tono</span><span>Capo</span>
+                </div>
+                {parsedImport.songs.slice(0, 10).map((song) => (
+                  <div key={song.importId} className="grid grid-cols-[1.3fr_1fr_100px_90px] gap-3 border-b border-ink/10 p-3 text-sm last:border-b-0">
+                    <span className="font-semibold text-ink">{song.title}</span>
+                    <span className="text-ink/60">{song.mainTheme || "--"}</span>
+                    <span className="text-ink/60">{song.mainKey || "--"} / {song.keyWithCapo || "--"}</span>
+                    <span className="text-ink/60">{song.capo || 0}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {parsedImport.errors.length ? (
+              <div className="max-h-44 overflow-auto rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <p className="font-bold">Errores detectados</p>
+                {parsedImport.errors.slice(0, 8).map((error, index) => (
+                  <p key={`${error.row}-${index}`}>Fila {error.row}: {error.message}</p>
+                ))}
+              </div>
+            ) : null}
+            {isAdmin ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={async () => setImportResult(await importSongs(parsedImport.songs, importMode))} disabled={!parsedImport.songs.length}>
+                  Importar cantos
+                </Button>
+                {importResult ? (
+                  <span className="text-sm font-semibold text-ink/60">
+                    Creados {importResult.created}, actualizados {importResult.updated}, omitidos {importResult.skipped}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </Card>
+        ) : null}
+
+        {isFullAdmin ? (
+        <Card>
+          <div className="flex items-center gap-3">
+            <FileSearch className="h-5 w-5 text-brass" />
+            <h2 className="text-xl font-bold text-ink">Búsqueda dentro de PDFs locales</h2>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-ink/60">
+            Indexa PDFs accesibles desde public/pdfs. No muestra letras completas; guarda texto normalizado para encontrar cantos por palabras.
+          </p>
+          <label className="mt-4 flex items-start gap-3 rounded-2xl border border-brass/25 bg-brass/10 p-4 text-sm font-semibold text-ink">
+            <input className="mt-1" type="checkbox" checked={enablePdfOcr} onChange={(event) => setEnablePdfOcr(event.target.checked)} disabled={isIndexingPdfs} />
+            <span>
+              Usar OCR automático gratuito para PDFs escaneados
+              <span className="mt-1 block text-xs font-medium text-ink/55">
+                Se ejecuta en este navegador con Tesseract.js. Puede tardar varios minutos si hay muchos cantos.
+              </span>
+            </span>
+          </label>
+          <label className="mt-3 flex items-start gap-3 rounded-2xl bg-ink/5 p-3 text-sm font-semibold text-ink/70">
+            <input className="mt-1" type="checkbox" checked={forcePdfReindex} onChange={(event) => setForcePdfReindex(event.target.checked)} disabled={isIndexingPdfs} />
+            <span>Forzar reindexación aunque el PDF no haya cambiado</span>
+          </label>
+          <Button className="mt-4" variant="secondary" isLoading={isIndexingPdfs} disabled={isIndexingPdfs} onClick={runPdfIndex}>
+            <FileSearch className="h-4 w-4" />
+            {isIndexingPdfs ? "Indexando PDFs..." : forcePdfReindex ? "Forzar reindexación completa" : "Indexar únicamente faltantes"}
+          </Button>
+          {pdfIndexProgress ? (
+            <div className="mt-4 rounded-2xl border border-ink/10 bg-ink/5 p-4">
+              <div className="flex items-center justify-between gap-3 text-sm font-semibold text-ink/70">
+                <span>{isIndexingPdfs ? "Indexando PDFs..." : "Proceso terminado"}</span>
+                <span>{pdfIndexProgress.current || 0} / {pdfIndexProgress.total || 0}</span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white">
+                <div className="h-full rounded-full bg-brass transition-all" style={{ width: `${pdfIndexProgress.total ? Math.round(((pdfIndexProgress.current || 0) / pdfIndexProgress.total) * 100) : 0}%` }} />
+              </div>
+              <p className="mt-3 text-sm text-ink/55">{pdfIndexProgress.songTitle ? `Procesando: ${pdfIndexProgress.songTitle}` : "Preparando indice..."}</p>
+              {pdfIndexProgress.ocrProgress ? (
+                <p className="mt-1 text-xs font-semibold text-brass">
+                  OCR página {pdfIndexProgress.ocrProgress.pageNumber || "-"} de {pdfIndexProgress.ocrProgress.totalPages || "-"} · {pdfIndexProgress.ocrProgress.phase || "leyendo"} {pdfIndexProgress.ocrProgress.progress ? `${Math.round(pdfIndexProgress.ocrProgress.progress * 100)}%` : ""}
+                </p>
+              ) : null}
+              {pdfIndexProgress.pdfPath ? <p className="mt-1 break-all text-xs text-ink/45">PDF: {pdfIndexProgress.pdfPath}</p> : null}
+              <p className="mt-2 text-xs font-semibold text-ink/50">
+                Encontrados {pdfIndexProgress.found || 0} - Indexados {pdfIndexProgress.indexed || 0} - Reutilizados {pdfIndexProgress.reused || 0} - OCR {(pdfIndexProgress.ocrItems || []).length} - Sin texto {pdfIndexProgress.noText || 0} - No encontrados {pdfIndexProgress.missing || 0} - Errores {pdfIndexProgress.failed || 0}
+              </p>
+            </div>
+          ) : null}
+          {pdfIndexResult ? (
+            <PdfIndexSummary result={pdfIndexResult} />
+          ) : null}
+        </Card>
+        ) : null}
+</div>
+<div hidden={activeArea !== "access"} className="space-y-4">
+        {canManageAccess ? (
+          <Card data-tour="settings-access" className="overflow-hidden">
+            <h2 className="text-xl font-bold text-ink">Correos autorizados</h2>
+            <p className="mt-1 text-sm text-ink/55">Autoriza correos antes de que entren con Google. Los usuarios reales aparecen después de iniciar sesión.</p>
+            <div className="mt-5 rounded-2xl border border-ink/10 bg-ink/[0.03] p-3">
+              <div className="grid gap-3 lg:grid-cols-2">
+                <Input placeholder="correo@gmail.com" value={newUser.email} onChange={(event) => setNewUser((current) => ({ ...current, email: event.target.value }))} />
+                <Input placeholder="Nombre visible" value={newUser.displayName} onChange={(event) => setNewUser((current) => ({ ...current, displayName: event.target.value }))} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <Select aria-label="Rol del nuevo integrante" className="w-full sm:w-40" value={newUser.role} onChange={(event) => setNewUser((current) => ({ ...current, role: event.target.value }))}>
+                  <option value="viewer">Consulta</option>
+                  <option value="editor">Editor</option>
+                  <option value="admin">Administrador</option>
+                </Select>
+                {newUser.role === "viewer" ? (
+                  <Select className="w-full sm:w-44" value={newUser.viewerType || "corista"} onChange={(event) => setNewUser((current) => ({ ...current, viewerType: event.target.value }))}>
+                    <option value="corista">Corista</option>
+                    <option value="musico">Músico</option>
+                    <option value="medios">Medios</option>
+                  </Select>
+                ) : null}
+                <Button className="w-full sm:w-auto" onClick={async () => {
+                  if (!newUser.email) return;
+                  await saveAccessUser(newUser);
+                  setNewUser({ email: "", displayName: "", role: "viewer", viewerType: "corista", active: true });
+                }}>
+                  <UserPlus className="h-4 w-4" />
+                  Agregar
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-ink">Integrantes · {visiblePeople.length} de {userRows.length}</h3>
+                <Input type="search" className="sm:!w-80" placeholder="Nombre, correo o perfil" aria-label="Buscar integrantes" value={peopleQuery} onChange={e=>setPeopleQuery(e.target.value)}/>
+              </div>
+              {!visiblePeople.length && <p className="text-sm text-ink/65">Sin integrantes para mostrar.</p>}
+              {visiblePeople.map((user) => (
+                <div key={user.id || user.email} className="rounded-2xl bg-ink/5 p-4">
+                  <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-ink">{user.displayName || user.email}</p>
+                      <p className="break-all text-sm text-ink/55">{user.email}</p>
+                      <p className="text-xs text-ink/45">Última conexión: {formatAccessDate(user.lastSeenAt || user.lastLoginAt || user.lastLogin)}</p>
+                      <p className="text-xs text-ink/45">Desconexión: {formatExactDate(user.lastDisconnectedAt, "Sin desconexión registrada")}</p>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold text-ink/60">{statusForUser(user)}</span>
+                  </div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                    <Select aria-label={"Rol de " + user.email} value={user.role || "viewer"} onChange={(event) => saveAccessUser({ ...user, role: event.target.value })}>
+                      <option value="viewer">Consulta</option>
+                      <option value="editor">Editor</option>
+                      <option value="admin">Administrador</option>
+                    </Select>
+                    {user.role === "viewer" ? (
+                      <Select
+                        value={user.viewerType || "corista"}
+                        onChange={(event) => saveAccessUser({ ...user, viewerType: event.target.value })}
+                        aria-label={`Perfil viewer de ${user.email}`}
+                      >
+                        <option value="corista">Corista</option>
+                        <option value="musico">Músico</option>
+                        <option value="medios">Medios</option>
+                      </Select>
+                    ) : <div className="hidden xl:block" />}
+                    <Button variant={user.active !== false ? "secondary" : "danger"} onClick={() => saveAccessUser({ ...user, active: user.active === false })}>
+                      {user.active !== false ? "Activo" : "Inactivo"}
+                    </Button>
+                    <Button variant="danger" onClick={() => deleteAccessUser(user)}>
+                      <Trash2 className="h-4 w-4" />
+                      Eliminar
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+</div>
+<div hidden={activeArea !== "verse"} className="space-y-4">
+        {isFullAdmin ? <DailyVerseSettings profile={profile} logAuditEvent={logAuditEvent} /> : null}
+</div>
+<div hidden={activeArea !== "dev"} className="space-y-4">
+        {import.meta.env.DEV && isFullAdmin ? (
+          <Card>
+            <div className="flex items-center gap-3">
+              <Database className="h-5 w-5 text-brass" />
+              <h2 className="text-xl font-bold text-ink">Herramientas de desarrollo</h2>
+            </div>
+            <p className="mt-2 text-sm leading-6 text-ink/60">
+              Ya tienes repertorio real. Cargar datos de ejemplo puede duplicar o ensuciar la base.
+            </p>
+            <Button
+              variant="secondary"
+              className="mt-4"
+              onClick={() => confirm("Ya tienes repertorio real. Cargar datos de ejemplo puede duplicar o ensuciar la base. Continuar?") && seedExampleData()}
+            >
+              <Database className="h-4 w-4" />
+              Cargar datos de ejemplo
+            </Button>
+          </Card>
+        ) : null}
+</div>
     </div>
 
     </>

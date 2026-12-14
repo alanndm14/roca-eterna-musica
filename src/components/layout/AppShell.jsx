@@ -113,6 +113,21 @@ function NotificationsPortal({
   onMarkAllRead,
   isNotificationEntityDeleted
 }) {
+  const [filter,setFilter] = useState("all");
+  const [limit,setLimit] = useState(12);
+  useEffect(() => { if (!open) { setFilter("all"); setLimit(12); } }, [open]);
+  const visible = notifications.filter(item => {
+    if (filter === "unread") return !isNotificationEntityDeleted(item) && !(item.readBy || []).includes(profile?.uid);
+    if (filter === "songs") return item.songId || item.type === "new_song";
+    if (filter === "services") return item.scheduleId || ["new_schedule","updated_schedule"].includes(item.type);
+    return true;
+  });
+  const day = item => {
+    const value = item?.createdAt;
+    if (!value) return "Sin fecha";
+    const date = new Date(value.seconds ? value.seconds * 1000 : value);
+    return Number.isNaN(date.getTime()) ? "Sin fecha" : date.toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
+  };
   useEffect(() => {
     if (!open) return undefined;
     const previousOverflow = document.body.style.overflow;
@@ -137,28 +152,34 @@ function NotificationsPortal({
         onClick={onClose}
         aria-label="Cerrar notificaciones"
       />
-      <aside className="absolute inset-x-3 bottom-20 top-auto max-h-[min(76dvh,620px)] overflow-hidden rounded-3xl border border-ink/10 bg-white p-3 shadow-2xl dark:border-white/12 dark:bg-zinc-950 sm:bottom-auto sm:right-5 sm:left-auto sm:top-20 sm:w-[min(400px,calc(100vw-2rem))]">
+      <aside className="absolute inset-x-3 bottom-20 top-auto flex max-h-[min(76dvh,620px)] flex-col overflow-y-auto rounded-3xl border border-ink/10 bg-white p-3 shadow-2xl dark:border-white/12 dark:bg-zinc-950 sm:bottom-auto sm:right-5 sm:left-auto sm:top-20 sm:w-[min(400px,calc(100vw-2rem))]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="font-bold text-ink dark:text-white">Notificaciones</p>
             <p className="text-xs text-ink/45 dark:text-white/55">{unreadCount} sin leer</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="subtle" className="h-9 shrink-0 px-3 text-xs" onClick={onMarkAllRead}>
+            <Button variant="subtle" className="h-9 shrink-0 px-3 text-xs" disabled={!unreadCount} onClick={onMarkAllRead}>
               <CheckCheck className="h-3.5 w-3.5" />
               Marcar todas
             </Button>
             <Button variant="subtle" className="h-9 px-3 text-xs" onClick={onClose}>Cerrar</Button>
           </div>
         </div>
-        <div className="mt-3 max-h-[calc(min(76dvh,620px)-5rem)] space-y-2 overflow-y-auto overscroll-contain pr-1">
-          {notifications.length ? notifications.slice(0, 12).map((item) => {
-            const unread = !(item.readBy || []).includes(profile?.uid);
+        <div className="mt-3 flex shrink-0 flex-wrap gap-1" role="group" aria-label="Filtrar notificaciones">
+          {[["all","Todas"],["unread","Sin leer"],["songs","Cantos"],["services","Servicios"]].map(([id,label]) => (
+            <Button key={id} aria-pressed={filter===id} variant={filter===id ? "primary":"subtle"} className="!min-h-9 !px-2 !text-xs" onClick={()=>{setFilter(id);setLimit(12);}}>{label}</Button>
+          ))}
+        </div>
+        <div key={filter} className="mt-3 min-h-20 space-y-2 overflow-y-auto overscroll-contain pr-1">
+          {visible.length ? visible.slice(0,limit).map((item,index) => {
+            const unread = !isNotificationEntityDeleted(item) && !(item.readBy || []).includes(profile?.uid);
             const Icon = item.type === "new_song" ? Music2 : item.type === "new_schedule" || item.type === "updated_schedule" ? CalendarDays : Bell;
             const entityDeleted = isNotificationEntityDeleted(item);
             return (
+              <div key={item.id}>
+                {(!index || day(item)!==day(visible[index-1])) && <h3 className="mb-2 mt-3 text-xs font-semibold text-ink/65">{day(item)}</h3>}
               <button
-                key={item.id}
                 type="button"
                 onClick={() => onOpenNotification(item)}
                 className={`grid w-full min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] gap-3 rounded-2xl border p-3 text-left transition ${entityDeleted ? "cursor-default border-transparent bg-ink/5 opacity-65 dark:bg-white/5" : unread ? "border-brass/30 bg-brass/12 hover:border-brass/45 hover:bg-brass/5" : "border-transparent bg-ink/5 hover:border-brass/45 hover:bg-brass/5 dark:bg-white/7"}`}
@@ -177,8 +198,10 @@ function NotificationsPortal({
                   </span>
                 </span>
               </button>
+              </div>
             );
-          }) : <p className="rounded-2xl bg-ink/5 p-3 text-sm text-ink/55">No hay notificaciones.</p>}
+          }) : <p className="rounded-2xl bg-ink/5 p-3 text-sm text-ink/55">{filter==="unread" ? "Estás al día." : "No hay notificaciones en esta sección."}</p>}
+          {visible.length>limit && <Button variant="subtle" className="w-full" onClick={()=>setLimit(n=>n+12)}>Ver más</Button>}
         </div>
       </aside>
     </div>,

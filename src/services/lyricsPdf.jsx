@@ -7,8 +7,9 @@ const styles = StyleSheet.create({
     padding: 42,
     fontFamily: "Helvetica",
     fontSize: 11,
-    lineHeight: 1.45,
-    color: "#171717"
+
+    color: "#193c3a",
+    paddingBottom: 56
   },
   songBlock: {
     marginBottom: 20
@@ -26,11 +27,12 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 9,
     fontWeight: 700,
-    color: "#b6945f",
+    color: "#84622e",
     textTransform: "uppercase",
     marginBottom: 4
   },
   lyrics: {
+    lineHeight: 1.45,
     whiteSpace: "pre-wrap",
     marginBottom: 12
   },
@@ -87,6 +89,8 @@ function LyricsDocument({ songs = [] }) {
         {songs.map((song, index) => (
           <SongLyricsBlock key={song.id || `${song.title}-${index}`} song={song} first={index === 0} />
         ))}
+        <Text fixed style={{position:"absolute",top:750,height:22,left:42,right:42,fontSize:9,color:"#195950",borderTop:"1px solid #cad7d3",paddingTop:6}}
+          render={({pageNumber,totalPages})=>"Roca Eterna Música    ·    Letras    ·    "+pageNumber+" / "+totalPages} />
       </Page>
     </Document>
   );

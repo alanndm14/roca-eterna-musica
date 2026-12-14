@@ -111,14 +111,14 @@ export function AuditLogs() {
           <div className="flex items-center gap-3">
             <FileClock className="h-5 w-5 text-brass" />
             <div>
-              <h2 className="text-xl font-bold text-ink">Registro de cambios</h2>
-              <p className="text-sm text-ink/55">Acciones hechas por usuarios en repertorio, programaciones, temas, accesos y configuracion.</p>
+              <h2 className="text-xl font-bold text-ink">{filtered.length} {filtered.length === 1 ? "cambio" : "cambios"}</h2>
+              <p className="text-sm text-ink/55">Actividad de los integrantes y opciones de restauración.</p>
             </div>
           </div>
           <Button variant="secondary" onClick={exportCsv}><Download className="h-4 w-4" />Exportar CSV</Button>
         </div>
-        <div className="mt-5 grid gap-3 md:grid-cols-4">
-          <Input placeholder="Buscar accion, canto o usuario" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <Input placeholder="Buscar acción, canto o usuario" value={query} onChange={(event) => setQuery(event.target.value)} />
           <Select value={actionType} onChange={(event) => setActionType(event.target.value)}>
             <option value="all">Todas las acciones</option>
             {[...new Set(auditLogs.map((log) => log.actionType).filter(Boolean))].map((value) => <option key={value} value={value}>{translateAuditAction(value)}</option>)}
@@ -136,11 +136,11 @@ export function AuditLogs() {
 
       <Card>
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+          <table className="audit-table min-w-full text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-ink/45">
               <tr>
                 <th className="px-3 py-2">Fecha</th>
-                <th className="px-3 py-2">Accion</th>
+                <th className="px-3 py-2">Acción</th>
                 <th className="px-3 py-2">Entidad</th>
                 <th className="px-3 py-2">Resumen</th>
                 <th className="px-3 py-2">Usuario</th>
@@ -175,7 +175,7 @@ export function AuditLogs() {
         </div>
       </Card>
 
-      <Modal open={Boolean(restoreLog)} title="Restaurar desde auditoria" onClose={() => setRestoreLog(null)}>
+      <Modal open={Boolean(restoreLog)} title="Restaurar desde auditoría" onClose={() => setRestoreLog(null)}>
         {restoreLog ? (
           <div className="space-y-4">
             <div className="rounded-2xl bg-ink/5 p-4 text-sm leading-6 text-ink/70">
@@ -186,7 +186,7 @@ export function AuditLogs() {
             </div>
             {hasLaterChanges(restoreLog) ? (
               <p className="rounded-2xl border border-brass/30 bg-brass/10 p-4 text-sm font-semibold text-brass">
-                Este elemento tuvo cambios posteriores. Restaurar podria sobrescribir informacion mas reciente.
+                Este elemento tuvo cambios posteriores. Restaurar podría sobrescribir información más reciente.
               </p>
             ) : null}
             {restoreError ? <p className="rounded-2xl bg-red-50 p-3 text-sm font-semibold text-red-700 dark:bg-red-950/35 dark:text-red-100">{restoreError}</p> : null}

@@ -495,13 +495,18 @@ function PlannedNewSongCard({ item, songs, canEdit, canDelete, onEdit, onMarkInt
 }
 
 function MonthCalendar({ schedules, plannedNewSongs, selectedDate, onSelectDate }) {
+  const [weekly,setWeekly] = useState(false);
   const [cursor, setCursor] = useState(() => new Date(`${selectedDate || todayString()}T00:00:00`));
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
-  const first = new Date(year, month, 1);
-  const start = new Date(first);
-  start.setDate(1 - first.getDay());
-  const days = Array.from({ length: 42 }, (_, index) => {
+  const start = weekly ? new Date(cursor) : new Date(year,month,1);
+  start.setDate(start.getDate() - start.getDay());
+  const shift = direction => {
+    const next = weekly ? new Date(year,month,cursor.getDate()+7*direction) : new Date(year,month+direction,1);
+    setCursor(next);
+    onSelectDate(todayString(next));
+  };
+  const days = Array.from({ length: weekly ? 7 : 42 }, (_, index) => {
     const date = new Date(start);
     date.setDate(start.getDate() + index);
     return date;
@@ -521,23 +526,33 @@ function MonthCalendar({ schedules, plannedNewSongs, selectedDate, onSelectDate 
   return (
     <Card>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <Button variant="secondary" onClick={() => setCursor(new Date(year, month - 1, 1))}>Anterior</Button>
+        <div className="view-tabs" role="group" aria-label="Vista de calendario">
+          <Button variant={!weekly?"primary":"secondary"} aria-pressed={!weekly} onClick={()=>setWeekly(false)}>Mes</Button>
+          <Button variant={weekly?"primary":"secondary"} aria-pressed={weekly} onClick={()=>{
+            if (selectedDate) setCursor(new Date(selectedDate+"T00:00:00"));
+            setWeekly(true);
+          }}>Semana</Button>
+        </div>
+        <Button variant="subtle" onClick={()=>{setCursor(new Date(today+"T00:00:00"));onSelectDate(today);}}>Hoy</Button>
+      </div>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <Button variant="secondary" className="!px-2" onClick={() => shift(-1)}>Anterior</Button>
         <h3 className="text-lg font-bold text-ink">
-          {new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(cursor)}
+          {weekly ? new Intl.DateTimeFormat("es-MX",{day:"numeric",month:"short",year:"numeric"}).formatRange(days[0],days[6]) : new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(cursor)}
         </h3>
-        <Button variant="secondary" onClick={() => setCursor(new Date(year, month + 1, 1))}>Siguiente</Button>
+        <Button variant="secondary" className="!px-2" onClick={() => shift(1)}>Siguiente</Button>
       </div>
       <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold uppercase tracking-wide text-ink/45">
         {["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].map((day) => <span key={day}>{day}</span>)}
       </div>
       <div className="mt-2 grid grid-cols-7 gap-2">
         {days.map((day) => {
-          const dateString = day.toISOString().slice(0, 10);
+          const dateString = todayString(day);
           const count = byDate[dateString]?.length || 0;
           const planned = plannedByDate[dateString] || [];
           const specialCount = planned.filter(isPlannedSpecial).length;
           const newCount = planned.length - specialCount;
-          const isCurrentMonth = day.getMonth() === month;
+          const isCurrentMonth = weekly || day.getMonth() === month;
           const isSelected = selectedDate === dateString;
           const isToday = dateString === today && isCurrentMonth;
           const stateClasses = isSelected
@@ -550,7 +565,7 @@ function MonthCalendar({ schedules, plannedNewSongs, selectedDate, onSelectDate 
               key={dateString}
               type="button"
               aria-current={isToday ? "date" : undefined}
-              onClick={() => onSelectDate(dateString)}
+              aria-pressed={isSelected} aria-label={formatDate(dateString) + ", servicios: " + count + ", nuevos: " + newCount + ", especiales: " + specialCount} onClick={() => { setCursor(day); onSelectDate(dateString); }}
               className={`min-h-16 rounded-xl border p-1 text-left transition sm:min-h-20 sm:rounded-2xl sm:p-2 ${stateClasses} ${isCurrentMonth ? "text-ink" : "text-ink/30"}`}
             >
               <span className="flex flex-col items-center justify-between gap-1 sm:flex-row">

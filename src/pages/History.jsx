@@ -150,8 +150,7 @@ export function History() {
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold text-ink">Historial de programaciones realizadas</h2>
-              <p className="mt-1 text-sm text-ink/55">{filtered.length} programaciones encontradas</p>
+              <h2 className="text-lg font-bold text-ink">{filtered.length} {filtered.length === 1 ? "servicio realizado" : "servicios realizados"}</h2>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant={view === "cards" ? "primary" : "secondary"} onClick={() => setView("cards")}><LayoutGrid className="h-4 w-4" />Tarjetas</Button>
@@ -159,13 +158,17 @@ export function History() {
               <Button variant="secondary" onClick={exportHistory}><Download className="h-4 w-4" />Exportar historial</Button>
             </div>
           </div>
-          <div className="mt-5 grid gap-3 md:grid-cols-4">
+          <div className="mt-4 grid gap-2 md:grid-cols-[2fr_1fr_1fr]">
             <Input placeholder="Buscar canto, servicio o líder" value={query} onChange={(event) => setQuery(event.target.value)} />
-            <Input type="date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} />
+            <Input aria-label="Fecha del servicio" type="date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} />
             <Select value={serviceType} onChange={(event) => setServiceType(event.target.value)}>
               <option value="all">Todos los servicios</option>
               {serviceTypes.map((type) => <option key={type} value={type}>{type}</option>)}
             </Select>
+          </div>
+          <details className="mt-3">
+            <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Orden y filtros {[leaderFilter,statusFilter,readinessFilter,followUpFilter,songCountFilter].some(f=>f!=="all") && "· activos"}</summary>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <Select value={sort} onChange={(event) => setSort(event.target.value)}>
               <option value="desc">Fecha descendente</option>
               <option value="asc">Fecha ascendente</option>
@@ -202,6 +205,7 @@ export function History() {
             </Select>
             <Button variant="subtle" onClick={clearFilters}><RotateCcw className="h-4 w-4" />Limpiar</Button>
           </div>
+          </details>
         </Card>
 
         {filtered.length && view === "cards" ? filtered.map((schedule) => {

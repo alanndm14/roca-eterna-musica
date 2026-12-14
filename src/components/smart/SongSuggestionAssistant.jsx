@@ -491,6 +491,7 @@ export function SongSuggestionAssistant({
 
   const search = () => {
     setHasSearched(true);
+    requestAnimationFrame(() => document.getElementById("suggestion-results")?.scrollIntoView({block:"start"}));
     setDismissedIds([]);
     setStatus("");
   };
@@ -567,7 +568,7 @@ export function SongSuggestionAssistant({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-black uppercase tracking-wide text-brass">Programación</p>
-          <h3 className="mt-1 text-xl font-black text-ink">{selectedItems.length} canto(s)</h3>
+          <h3 className="mt-1 text-xl font-black text-ink">{selectedItems.length} {selectedItems.length === 1 ? "canto" : "cantos"}</h3>
         </div>
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-ink text-white dark:bg-brass dark:text-ink">
           <ListMusic className="h-5 w-5" />
@@ -620,8 +621,13 @@ export function SongSuggestionAssistant({
                 <Sparkles className="h-5 w-5" />
                 <p className="text-xs font-black uppercase tracking-wide">Asistente de programación</p>
               </div>
-              <h2 className="mt-2 text-2xl font-black text-ink">Encuentra cantos y decide tú</h2>
-              <p className="mt-1 text-sm leading-6 text-ink/60">Combina título, temas y palabras de la letra. La rotación y la preparación ordenan los resultados.</p>
+              <h2 className="mt-2 text-2xl font-bold text-ink">Sugerencias para el servicio</h2>
+              {hasSearched && <Button className="mt-2" variant="subtle" onClick={()=>{
+                const heading=document.getElementById("suggestion-results");
+                heading?.focus({preventScroll:true});
+                heading?.scrollIntoView({block:"start"});
+              }}>Ver resultados · {recommendations.length}</Button>}
+              <p className="mt-1 text-sm leading-6 text-ink/60">Busca por título, letra, tema o historial.</p>
             </div>
             <div className="shrink-0 rounded-2xl border border-brass/20 bg-brass/10 px-3 py-2 text-right">
               <p className="text-xs font-bold uppercase tracking-wide text-brass">{targetDate ? formatDate(targetDate) : "Sin fecha"}</p>
@@ -803,7 +809,7 @@ export function SongSuggestionAssistant({
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-black uppercase tracking-wide text-brass">Resultados</p>
-                <h3 className="mt-1 text-xl font-black text-ink">{recommendations.length} canto(s) encontrados</h3>
+                <h3 id="suggestion-results" tabIndex={-1} className="mt-1 scroll-mt-24 text-xl font-bold text-ink">{recommendations.length} {recommendations.length === 1 ? "canto encontrado" : "cantos encontrados"}</h3>
               </div>
               <p className="text-xs font-semibold text-ink/50">
                 {searchTab === "history" ? "Ordenados por título" : "Ordenados por coincidencia, rotación y preparación"}
@@ -840,7 +846,7 @@ export function SongSuggestionAssistant({
         <div className="flex items-start justify-between gap-3">
           <div>
           <p className="text-xs font-black uppercase tracking-wide text-brass">Programación</p>
-            <h3 className="mt-1 text-xl font-black text-ink">{selectedItems.length} canto(s)</h3>
+            <h3 className="mt-1 text-xl font-black text-ink">{selectedItems.length} {selectedItems.length === 1 ? "canto" : "cantos"}</h3>
           </div>
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-ink text-white dark:bg-brass dark:text-ink">
             <ListMusic className="h-5 w-5" />

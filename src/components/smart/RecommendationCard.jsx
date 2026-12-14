@@ -123,7 +123,7 @@ export function RecommendationCard({
               </span>
             ) : null}
           </div>
-          <h3 className="mt-1 truncate text-base font-black text-ink">
+          <h3 className="mt-1 break-words text-base font-bold text-ink">
             <HighlightedText text={song.title} query={titleQuery} />
           </h3>
           <p className="mt-1 truncate text-xs font-semibold text-ink/55">
@@ -149,7 +149,7 @@ export function RecommendationCard({
           </span>
         )) : <span className="text-xs font-semibold text-ink/45">Sin datos suficientes</span>}
       </div>
-      <p className="mt-2 truncate text-[11px] font-semibold text-ink/45">
+      <p className="mt-2 text-xs leading-5 text-ink/65">
         {item.usageSummary?.lastUse || item.usageSummary?.recent || "Sin historial previo"} · {item.usageSummary?.monthly || "0 usos en 30 días"}
       </p>
       {relation?.kind === "related" && relation.reason ? (
@@ -166,7 +166,7 @@ export function RecommendationCard({
         ) : null}
         <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
           {onView ? <Button className="h-8 px-2 text-[11px]" variant="secondary" onClick={() => onView(song)}><Eye className="h-3.5 w-3.5" />Detalle</Button> : null}
-          {onExplain ? <Button className="h-8 px-2 text-[11px]" variant="subtle" onClick={() => onExplain(item)}>Ver score</Button> : null}
+          {onExplain ? <Button className="h-8 px-2 text-[11px]" variant="subtle" onClick={() => onExplain(item)}>Ver puntaje</Button> : null}
           {onDismiss ? <Button className="col-span-2 h-8 px-2 text-[11px] sm:col-span-1" variant="subtle" onClick={() => onDismiss(song)}><X className="h-3.5 w-3.5" />Descartar</Button> : null}
         </div>
       </div>

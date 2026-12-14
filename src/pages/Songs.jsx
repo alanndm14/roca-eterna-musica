@@ -74,7 +74,7 @@ const blankSong = {
 function Section({ title, children }) {
   return (
     <section className="rounded-2xl border border-ink/10 bg-white p-4">
-      <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-ink/55">{title}</h3>
+      <h3 className="mb-3 text-base font-bold text-ink">{title}</h3>
       {children}
     </section>
   );
@@ -275,9 +275,23 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
     }
   };
 
+  const [panel,setPanel] = useState("General");
+  const panels = ["General","Música","Letra","Enlaces","Portada","Revisión"];
+  const revealInvalid = event => {
+    const input = event.target;
+    if (event.currentTarget.querySelector(":invalid") !== input) return;
+    const destination = input.closest("[data-song-panel]")?.dataset.songPanel;
+    if (!destination || destination === panel) return;
+    event.preventDefault();
+    setPanel(destination);
+    requestAnimationFrame(() => { input.focus(); input.reportValidity(); });
+  };
   return (
-    <form onSubmit={submit} className="flex max-h-[78vh] flex-col overflow-hidden">
-      <div className="space-y-4 overflow-y-auto pr-1">
+    <form onSubmit={submit} onInvalidCapture={revealInvalid} className="song-form flex max-h-[calc(100dvh-8rem)] flex-col overflow-hidden sm:max-h-[calc(100dvh-10rem)]">
+      <div className="mb-3 grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-ink/5 p-1 sm:grid-cols-6" role="group" aria-label="Secciones del canto">
+        {panels.map(name => <Button key={name} variant={panel === name ? "primary" : "subtle"} className="!px-1" aria-pressed={panel===name} onClick={() => setPanel(name)}>{name}</Button>)}
+      </div>
+<div data-song-panel="General" hidden={panel !== "General"} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
         <Section title="Información básica">
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Nombre">
@@ -293,18 +307,33 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
             </Field>
           </div>
         </Section>
-
-        {song.id ? (
-          <SongCoverManager
-            song={song}
-            onCoverChanged={(updates) => setSong((current) => ({ ...current, ...updates }))}
-          />
-        ) : (
-          <Section title="Portada visual">
-            <p className="text-sm text-ink/55">Guarda primero el canto para poder subir su portada.</p>
-          </Section>
-        )}
-
+        <Section title="Temas">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Tema principal">
+              <Select value={song.mainTheme || ""} onChange={(event) => update("mainTheme", event.target.value)}>
+                <option value="">Sin tema</option>
+                {themes.map((theme) => <option key={theme}>{theme}</option>)}
+              </Select>
+            </Field>
+            <Field label="Otros temas">
+              <Select value="" onChange={(event) => addOtherTheme(event.target.value)}>
+                <option value="">Agregar tema</option>
+                {themes.map((theme) => <option key={theme}>{theme}</option>)}
+              </Select>
+            </Field>
+          </div>
+          {song.otherThemes?.length ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {song.otherThemes.map((theme) => (
+                <button key={theme} type="button" className="rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white" onClick={() => update("otherThemes", song.otherThemes.filter((item) => item !== theme))}>
+                  {theme} ×
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </Section>
+</div>
+<div data-song-panel="Música" hidden={panel !== "Música"} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
         <Section title="Tonalidad y capo">
           <div className="grid gap-4 md:grid-cols-4">
             <Field label="Tonalidad principal">
@@ -378,33 +407,39 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
             {song.id ? <PracticeGuideManager song={song} /> : null}
           </>
         ) : null}
-
-        <Section title="Temas">
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Tema principal">
-              <Select value={song.mainTheme || ""} onChange={(event) => update("mainTheme", event.target.value)}>
-                <option value="">Sin tema</option>
-                {themes.map((theme) => <option key={theme}>{theme}</option>)}
-              </Select>
-            </Field>
-            <Field label="Otros temas">
-              <Select value="" onChange={(event) => addOtherTheme(event.target.value)}>
-                <option value="">Agregar tema</option>
-                {themes.map((theme) => <option key={theme}>{theme}</option>)}
-              </Select>
-            </Field>
-          </div>
-          {song.otherThemes?.length ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {song.otherThemes.map((theme) => (
-                <button key={theme} type="button" className="rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white" onClick={() => update("otherThemes", song.otherThemes.filter((item) => item !== theme))}>
-                  {theme} ×
-                </button>
-              ))}
-            </div>
-          ) : null}
+</div>
+<div data-song-panel="Letra" hidden={panel !== "Letra"} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
+        <Section title="Letra por secciones">
+          {!showLyrics ? (
+            <Button variant="subtle" onClick={addLyricsSection}>
+              <Plus className="h-4 w-4" />
+              Agregar letra manual
+            </Button>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-ink/55">Esta letra tendrá prioridad en el PDF de letras y las láminas. Separa diapositivas con una línea vacía.</p>
+                <Button variant="subtle" onClick={() => update("lyricsSections", [...(song.lyricsSections || []), { type: "verso", text: "" }])}>
+                  <Plus className="h-4 w-4" />
+                  Sección
+                </Button>
+              </div>
+              <div className="mt-3 space-y-3">
+                {(song.lyricsSections || []).map((section, index) => (
+                  <div key={index} className="grid gap-3 rounded-2xl border border-ink/10 bg-stonewash p-3 md:grid-cols-[180px_1fr_44px]">
+                    <Select value={section.type} onChange={(event) => updateSection(index, "type", event.target.value)}>
+                      {["verso", "coro", "puente", "final", "instrumental"].map((type) => <option key={type}>{type}</option>)}
+                    </Select>
+                    <Textarea value={section.text} onChange={(event) => updateSection(index, "text", event.target.value)} placeholder="Letra manual opcional" />
+                    <Button variant="danger" aria-label={"Quitar sección " + (index+1)} className="h-11 w-11 !p-0" onClick={() => update("lyricsSections", song.lyricsSections.filter((_, itemIndex) => itemIndex !== index))}>×</Button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </Section>
-
+</div>
+<div data-song-panel="Enlaces" hidden={panel !== "Enlaces"} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
         <Section title="Archivos y enlaces">
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="PDF de letra y acordes">
@@ -429,7 +464,20 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
           <p className="mt-3 text-sm text-ink/55">Pega un link compartido de Google Drive o un link directo a PDF. La app intentará generar la vista previa automáticamente.</p>
           <p className="mt-2 text-sm text-ink/55">La ruta PDF local solo funciona si el archivo existe dentro de public/pdfs en el proyecto. Estos PDFs serán públicos en GitHub Pages.</p>
         </Section>
-
+</div>
+<div data-song-panel="Portada" hidden={panel !== "Portada"} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
+        {song.id ? (
+          <SongCoverManager
+            song={song}
+            onCoverChanged={(updates) => setSong((current) => ({ ...current, ...updates }))}
+          />
+        ) : (
+          <Section title="Portada visual">
+            <p className="text-sm text-ink/55">Guarda primero el canto para poder subir su portada.</p>
+          </Section>
+        )}
+</div>
+<div data-song-panel="Revisión" hidden={panel !== "Revisión"} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
         <Section title="Estado de revisión">
           <div className="grid gap-4 md:grid-cols-4">
             <Field label="Revisión musical">
@@ -461,40 +509,10 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
             <Textarea value={song.internalNotes || ""} onChange={(event) => update("internalNotes", event.target.value)} />
           </Field>
         </Section>
+</div>
 
-        <Section title="Letra por secciones">
-          {!showLyrics ? (
-            <Button variant="subtle" onClick={addLyricsSection}>
-              <Plus className="h-4 w-4" />
-              Agregar letra manual
-            </Button>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-ink/55">Esta letra tendrá prioridad en el PDF de letras y las láminas. Separa diapositivas con una línea vacía.</p>
-                <Button variant="subtle" onClick={() => update("lyricsSections", [...(song.lyricsSections || []), { type: "verso", text: "" }])}>
-                  <Plus className="h-4 w-4" />
-                  Sección
-                </Button>
-              </div>
-              <div className="mt-3 space-y-3">
-                {(song.lyricsSections || []).map((section, index) => (
-                  <div key={index} className="grid gap-3 rounded-2xl border border-ink/10 bg-stonewash p-3 md:grid-cols-[180px_1fr_44px]">
-                    <Select value={section.type} onChange={(event) => updateSection(index, "type", event.target.value)}>
-                      {["verso", "coro", "puente", "final", "instrumental"].map((type) => <option key={type}>{type}</option>)}
-                    </Select>
-                    <Textarea value={section.text} onChange={(event) => updateSection(index, "text", event.target.value)} placeholder="Letra manual opcional" />
-                    <Button variant="danger" className="h-11 w-11 px-0" onClick={() => update("lyricsSections", song.lyricsSections.filter((_, itemIndex) => itemIndex !== index))}>×</Button>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </Section>
-      </div>
-
-      <div className="sticky bottom-0 mt-4 flex flex-wrap justify-end gap-3 border-t border-ink/10 bg-stonewash pt-4">
-        <div className="mr-auto min-w-0 basis-full sm:basis-auto">
+      <div className="mt-2 flex shrink-0 flex-wrap justify-end gap-2 border-t border-ink/10 bg-stonewash pt-2">
+        <div className="mr-auto min-w-0 basis-full empty:hidden sm:basis-auto">
           {saveError ? <p role="alert" className="max-w-md text-sm font-semibold text-red-700 dark:text-red-200">{saveError}</p> : null}
         </div>
         <Button variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>

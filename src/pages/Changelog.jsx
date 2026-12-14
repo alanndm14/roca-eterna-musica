@@ -29,7 +29,7 @@ export function Changelog() {
           <History className="h-5 w-5 text-brass" />
           <div>
             <h2 className="text-xl font-bold text-ink">Actualizaciones</h2>
-            <p className="text-sm text-ink/55">Versión actual de la app: {appVersion}</p>
+            <p className="text-sm text-ink/55">Novedades y cambios por versión</p>
           </div>
           </div>
           <dl className="grid gap-2 rounded-2xl bg-ink/5 p-3 text-sm sm:min-w-72">
@@ -39,33 +39,35 @@ export function Changelog() {
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-ink/55">Disponible</dt>
-              <dd className="font-semibold text-ink">{latestVersion?.displayVersion || appVersion}</dd>
+              <dd className="font-semibold text-ink">{latestVersion?.displayVersion || "Por comprobar"}</dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-ink/55">Estado</dt>
-              <dd className="font-semibold text-ink">{latestVersion?.version && compareVersions(latestVersion.version, appBuildVersion) > 0 ? "actualización disponible" : "actualizado"}</dd>
+              <dd className="font-semibold text-ink">{!latestVersion?.version ? "sin verificar" : compareVersions(latestVersion.version, appBuildVersion) > 0 ? "actualización disponible" : "actualizado"}</dd>
             </div>
           </dl>
         </div>
       </Card>
 
-      {changelog.map((release) => (
+      {changelog.map((release,index) => (
         <Card key={release.version}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-brass">Versión {release.version}</p>
-              <h3 className="mt-1 text-lg font-bold text-ink">{release.title}</h3>
-            </div>
+          <details open={index===0}>
+          <summary className="cursor-pointer text-ink">
+            <span>
+              <span className="text-xs font-bold uppercase tracking-wide text-brass">Versión {release.version}</span>
+              <span className="mx-2 text-base font-semibold text-ink">{release.title}</span>
+            </span>
             <span className="rounded-full bg-ink/5 px-3 py-1 text-xs font-semibold text-ink/55">{release.date}</span>
-          </div>
+          </summary>
           {[release.added, release.changed, release.fixed, release.pending].some((items) => items.length) ? (
-            <div className="mt-4 grid gap-4 md:grid-cols-4">
+            <div className="mt-4 grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
               <ChangeList title="Agregado" items={release.added} />
               <ChangeList title="Cambiado" items={release.changed} />
               <ChangeList title="Corregido" items={release.fixed} />
               <ChangeList title="Pendiente" items={release.pending} />
             </div>
           ) : null}
+          </details>
         </Card>
       ))}
     </div>
@@ -73,6 +75,7 @@ export function Changelog() {
 }
 
 function ChangeList({ title, items = [] }) {
+  if (!items.length) return null;
   return (
     <div className="rounded-2xl bg-ink/5 p-4">
       <p className="font-bold text-ink">{title}</p>
