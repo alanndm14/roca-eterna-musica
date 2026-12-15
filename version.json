@@ -1,12 +1,12 @@
 {
-  "version": "1.0.44",
-  "displayVersion": "1.6.2",
-  "buildVersion": "1.0.44",
-  "releaseId": "2026-12-14-workspace",
+  "version": "1.0.45",
+  "displayVersion": "1.6.3",
+  "buildVersion": "1.0.45",
+  "releaseId": "2026-12-14-simplify",
   "date": "2026-12-14",
   "critical": false,
   "silent": false,
   "changes": [
-    "Ajustes, edición de cantos y calendario renovados"
+    "PDF y letra en Ensayar. Menos controles repetidos en la aplicación."
   ]
 }
