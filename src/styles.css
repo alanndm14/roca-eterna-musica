@@ -512,17 +512,18 @@ html:not(.dark) input::placeholder, html:not(.dark) textarea::placeholder { colo
   .schedule-editor .song-picker { position: sticky; top: 0; }
 }
 @media (max-height: 520px) {
-  .rehearsal-layout, .schedule-editor { overflow-y: auto; }
-  .rehearsal-layout .rehearsal-reading,
+  .schedule-editor { overflow-y: auto; }
   .schedule-editor-body { flex-shrink: 0; overflow-y: visible; }
-  .rehearsal-panel { padding: .6rem; }
-  .rehearsal-panel > div:first-child { margin-bottom: .4rem; }
-  .rehearsal-layout { max-height: calc(100dvh - 6.5rem); }
-  .rehearsal-picker > div:first-child { display: none; }
-  .rehearsal-picker select { height: 2.25rem; }
-  .rehearsal-reading { padding: .75rem; }
-  .rehearsal-footer { position: sticky; bottom: 0; background: rgb(var(--color-stonewash)); padding-top: .4rem; }
-  .rehearsal-footer p { display: none; }
+}
+.rehearsal-panel { height: 96dvh; max-width: 78rem; }
+.rehearsal-panel > div:first-child { margin-bottom: .5rem; }
+@media (max-height: 530px) {
+  .rehearsal-panel { padding: .5rem; }
+  .rehearsal-panel > div:first-child { margin-bottom: 0; }
+  .rehearsal-panel > div:last-child > div { display: grid; grid-template-columns: minmax(13rem, 34%) 1fr; grid-template-rows: auto auto minmax(0,1fr) auto; }
+  .rehearsal-panel iframe { min-height: 100%; }
+  .rehearsal-panel [data-reading] { grid-column: 2; grid-row: 1 / -1; }
+  .rehearsal-panel [data-controls] { grid-column: 1; grid-row: 4; }
 }
 
 /* Keep audit entries readable without horizontal scrolling. */

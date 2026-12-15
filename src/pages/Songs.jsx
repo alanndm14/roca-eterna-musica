@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { CalendarDays, Download, Edit3, ExternalLink, FileDown, FileText, Music2, Plus, Search, Trash2, X } from "lucide-react";
+import { CalendarDays, Download, Edit3, FileDown, FileText, Music2, Plus, Search, X } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -80,16 +80,6 @@ function Section({ title, children }) {
   );
 }
 
-function ReviewBadge({ label, value }) {
-  const complete = value === "completado";
-  const reviewing = value === "en revisión";
-  return (
-    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${complete ? "bg-brass/15 text-brass" : reviewing ? "bg-blue-gray/15 text-blue-gray" : "bg-ink/7 text-ink/55"}`}>
-      {label} {complete ? "✓" : reviewing ? "en revisión" : "pendiente"}
-    </span>
-  );
-}
-
 const getVisiblePdfInput = (song) => song.pdfUrl || song.drivePdfUrl || (!song.pdfUrl && !song.drivePdfUrl ? song.chordsUrl : "") || "";
 const hasValue = (value) => Boolean(String(value || "").trim());
 const hasGoogleDriveLink = (song) => [
@@ -106,11 +96,6 @@ const linkCompleteness = (song) => ({
   localPdf: hasValue(song.localPdfPath),
   externalPdf: hasExternalPdfOrChords(song)
 });
-
-const toneSummary = (song) => {
-  if (Number(song.capo || 0) > 0) return `Capo ${song.capo} · Suena en ${song.keyWithCapo || song.mainKey || "--"}`;
-  return `Sin capo · Tono ${song.mainKey || song.keyWithCapo || "--"}`;
-};
 
 const csvEscape = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 const todayFile = () => new Date().toISOString().slice(0, 10);
@@ -523,12 +508,12 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
 }
 
 export function Songs() {
-  const { canEdit, canDelete, profile } = useAuth();
+  const { canEdit, profile } = useAuth();
   const isViewer = profile?.role === "viewer";
   const [repertoirePdfProgress, setRepertoirePdfProgress] = useState(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { songs, schedules, plannedNewSongs = [], themes, settings, deleteSong, saveSong } = useMusicData();
+  const { songs, schedules, plannedNewSongs = [], themes, settings, saveSong } = useMusicData();
   const [filters, setFilters] = useState({
     query: "",
     category: "",
@@ -765,10 +750,6 @@ export function Songs() {
     [filters, isViewer, realUsageBySong, songs, order, favorites, onlyFav]
   );
 
-  const handleDelete = async (song) => {
-    if (confirm(`¿Eliminar "${song.title}" del repertorio?`)) await deleteSong(song.id);
-  };
-
   const exportRepertoire = () => {
     const rows = [
       [
@@ -859,11 +840,11 @@ export function Songs() {
     <div className="space-y-5">
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-ink">{filteredSongs.length} de {songs.length} cantos</h2>
+          <h2 className="text-lg font-bold text-ink">{filteredSongs.length === songs.length ? songs.length : filteredSongs.length + " de " + songs.length} cantos</h2>
           {canEdit && <Button onClick={() => setIsAdding(true)} data-tour="song-add"><Plus size={16}/>Agregar canto</Button>}
         </div>
         <details className="mt-2">
-          <summary className="w-fit cursor-pointer py-2 text-sm font-semibold text-ink/70">Descargas y exportación</summary>
+          <summary className="w-fit cursor-pointer py-2 text-sm font-semibold text-ink/70">Descargas</summary>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
@@ -950,9 +931,10 @@ export function Songs() {
         ) : null}
 
         <div className="mt-2">
-          <div className="relative">
+          <div className="relative flex items-center gap-2">
             <Search className="absolute left-3 top-3 h-4 w-4 text-ink/35" />
-            <Input className="pl-9" placeholder={isViewer ? "Buscar por título o letra del PDF" : "Buscar título, artista, tema o letra"} value={filters.query} onChange={(event) => setFilter("query", event.target.value)} />
+            <Input className="min-w-0 flex-1 pl-9" placeholder={isViewer ? "Buscar título o letra" : "Título, artista, tema o letra"} aria-label="Buscar canto" value={filters.query} onChange={(event) => setFilter("query", event.target.value)} />
+            <Button variant={onlyFav ? "primary" : "subtle"} aria-label={"Favoritos · " + favorites.size} title="Favoritos" className="!px-3" aria-pressed={onlyFav} onClick={()=>setOnlyFav(!onlyFav)}>{onlyFav ? "★ Favoritos ×" : "★ " + favorites.size}</Button>
           </div>
         </div>
         {!isViewer && <details className="mt-2">
@@ -1047,27 +1029,13 @@ export function Songs() {
           </div>
         </details>}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3 dark:border-white/10">
+        <div className="mt-1 flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-2 empty:hidden">
-            {Object.values(filters).some(Boolean) && <Button variant="subtle" onClick={clearSmartRouteFilter}>Limpiar filtros</Button>}
-            {filters.smartPresetLabel ? (
-              <button type="button" onClick={clearSmartRouteFilter} className="rounded-full bg-brass/14 px-3 py-1 text-xs font-black text-brass">
-                {filters.smartPresetLabel} ×
-              </button>
-            ) : null}
-            {filters.artist ? (
-              <button type="button" onClick={clearSmartRouteFilter} className="rounded-full bg-brass/14 px-3 py-1 text-xs font-black text-brass">
-                Artista: {filters.artist} x
-              </button>
-            ) : null}
-            {filters.history ? (
-              <button type="button" onClick={clearSmartRouteFilter} className="rounded-full bg-brass/14 px-3 py-1 text-xs font-black text-brass">
-                {filters.history === "with" ? "Con historial" : "Sin historial"} x
-              </button>
-            ) : null}
+            {Object.values(filters).some(Boolean) && <Button variant="subtle" onClick={clearSmartRouteFilter}>
+              {filters.smartPresetLabel || filters.artist || "Limpiar filtros"} ×
+            </Button>}
           </div>
           <div className="song-view-controls flex flex-wrap items-center gap-2">
-            <Button variant={onlyFav ? "primary" : "secondary"} aria-pressed={onlyFav} onClick={() => setOnlyFav(!onlyFav)}>★ Favoritos · {favorites.size}</Button>
             <Select className="!w-auto" aria-label="Orden del repertorio" value={order} onChange={e => setOrder(e.target.value)}>
               <option value="default">Orden habitual</option><option value="old">Más tiempo sin cantar</option>
               <option value="recent">Más recientes</option><option value="uses">Menos cantados</option>
@@ -1188,9 +1156,7 @@ export function Songs() {
                       <td className="px-4 py-3 text-xs font-semibold text-ink/60">PDF {song.pdfReviewStatus === "completado" ? "✓" : "pendiente"} · Keynote {song.keynoteReviewStatus === "completado" ? "✓" : "pendiente"} · Música {song.musicReviewStatus === "completado" ? "✓" : "pendiente"}</td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
-                          <Button variant="subtle" onClick={() => navigate(`/repertorio/${song.id}`)}>Ver</Button>
                           {canEdit ? <Button variant="secondary" onClick={() => setEditingSong(song)}>Editar</Button> : null}
-                          {canDelete ? <Button variant="danger" onClick={() => handleDelete(song)}>Eliminar</Button> : null}
                         </div>
                       </td>
                     </tr>
@@ -1254,33 +1220,14 @@ export function Songs() {
                   {song.mainTheme ? <span className="rounded-full bg-brass/10 px-3 py-1 text-xs font-semibold text-brass">{song.mainTheme}</span> : null}
                   {song.hasKeyChange ? <span className="rounded-full bg-blue-gray/10 px-3 py-1 text-xs font-semibold text-blue-gray">Cambio de tono</span> : null}
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <ReviewBadge label="PDF" value={song.pdfReviewStatus} />
-                  <ReviewBadge label="Keynote" value={song.keynoteReviewStatus} />
-                  <ReviewBadge label="Música" value={song.musicReviewStatus} />
-                </div>
-                <p className="mt-4 rounded-2xl bg-ink/5 p-3 text-sm font-semibold text-ink">{toneSummary(song)}</p>
-                {song.internalNotes && <p className="mt-4 line-clamp-2 text-sm leading-6 text-ink/58">{song.internalNotes}</p>}</> : null}
-                <div className="mt-4 flex flex-wrap gap-2">
+                {Number(song.capo) > 0 && <p className="mt-2 text-sm font-semibold text-ink">Capo {song.capo} · Suena en {song.keyWithCapo || song.mainKey || "—"}</p>}
+                </> : null}
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-3 empty:hidden">
                   {pdfUrl ? <a onClick={(event) => event.stopPropagation()} className="inline-flex items-center gap-1 rounded-xl bg-brass/12 px-3 py-2 text-xs font-bold text-brass" href={pdfUrl} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />PDF</a> : null}
                   <SongExternalLinks youtubeUrl={youtubeUrl} spotifyUrl={spotifyUrl} songTitle={song.title} onClick={(event) => event.stopPropagation()} />
-                </div>
-                <div className="mt-auto flex items-center justify-between pt-5">
-                  <Link to={`/repertorio/${song.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-blue-gray" onClick={(event) => event.stopPropagation()}>
-                    Ver detalle <ExternalLink className="h-4 w-4" />
-                  </Link>
-                  <div className="flex gap-2">
-                    {canEdit ? (
-                      <Button variant="subtle" className="h-10 w-10 px-0" onClick={(event) => { event.stopPropagation(); setEditingSong(song); }} aria-label="Editar">
-                        <Edit3 className="h-4 w-4" />
-                      </Button>
-                    ) : null}
-                    {canDelete ? (
-                      <Button variant="danger" className="h-10 w-10 px-0" onClick={(event) => { event.stopPropagation(); handleDelete(song); }} aria-label="Eliminar">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    ) : null}
-                  </div>
+                  {canEdit && <Button variant="subtle" className="ml-auto !px-3" onClick={event => { event.stopPropagation(); setEditingSong(song); }} aria-label={"Editar " + song.title}>
+                    <Edit3 size={16}/>Editar
+                  </Button>}
                 </div>
               </Card>
             );

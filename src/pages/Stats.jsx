@@ -257,7 +257,13 @@ export function Stats() {
           <Button variant={view === "musicians" ? "primary" : "secondary"} onClick={() => setView("musicians")}>Músicos</Button>
           <Button variant={view === "balance" ? "primary" : "secondary"} onClick={() => setView("balance")}>Preparación</Button>
         </div>
-        <div className="mt-4 grid items-end gap-3 min-[375px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <details className="mt-3">
+          <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Filtros · {[
+            ...(view==="programming" ? [({year:"Este año","30":"30 días","90":"90 días",all:"Todo el historial"})[period],
+              season==="regular" ? "Sin Navidad" : season==="christmas" ? "Solo Navidad" : "Todas las temporadas", serviceLabel] : []),
+            selectedCategory,selectedTheme
+          ].filter(Boolean).join(" · ") || "Todo el repertorio"}</summary>
+        <div className="mt-3 grid items-end gap-3 min-[375px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {view === "programming" ? (
             <>
               <Field label="Periodo">
@@ -297,6 +303,7 @@ export function Stats() {
           </Field>
           <Button variant="secondary" className="min-h-11" onClick={resetFilters}>Limpiar filtros</Button>
         </div>
+        </details>
       </Card>
 
       {view === "balance" ? (

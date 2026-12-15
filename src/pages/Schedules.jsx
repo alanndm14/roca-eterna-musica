@@ -974,21 +974,21 @@ export function Schedules() {
       <Card>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           {canEdit || isAdmin ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {canEdit ? (
-                <Button onClick={openNewSchedule} data-tour="schedule-new">
+                <Button className="col-span-full" onClick={openNewSchedule} data-tour="schedule-new">
                   <Plus className="h-4 w-4" />
-                  {tab === "calendar" ? "Nueva programación" : "Nueva programación"}
+                  Nueva programación
                 </Button>
               ) : null}
-              <Button variant="accent" onClick={openSmartScheduleCreator}>
+              <Button variant="subtle" className="!px-2" onClick={openSmartScheduleCreator}>
                 <Sparkles className="h-4 w-4" />
                 Sugerir cantos
               </Button>
               {canEdit ? (
-                <Button variant="secondary" onClick={openNewPlannedSong}>
+                <Button variant="subtle" className="!px-2" onClick={openNewPlannedSong}>
                   <Music2 className="h-4 w-4" />
-                  {tab === "calendar" ? "Canto nuevo para este día" : "Planear canto o especial"}
+                  Canto nuevo o especial
                 </Button>
               ) : null}
             </div>

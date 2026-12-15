@@ -1,54 +1,9 @@
-import { History } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Card } from "../components/ui/Card";
-import { appBuildVersion, appVersion, changelog } from "../data/changelog";
-import { compareVersions, fetchLatestVersion } from "../services/appUpdate";
+import { changelog } from "../data/changelog";
 
 export function Changelog() {
-  const [latestVersion, setLatestVersion] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchLatestVersion()
-      .then((result) => {
-        if (!cancelled) setLatestVersion(result);
-      })
-      .catch(() => {
-        if (!cancelled) setLatestVersion(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   return (
-    <div className="space-y-5">
-      <Card>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-          <History className="h-5 w-5 text-brass" />
-          <div>
-            <h2 className="text-xl font-bold text-ink">Actualizaciones</h2>
-            <p className="text-sm text-ink/55">Novedades y cambios por versión</p>
-          </div>
-          </div>
-          <dl className="grid gap-2 rounded-2xl bg-ink/5 p-3 text-sm sm:min-w-72">
-            <div className="flex justify-between gap-3">
-              <dt className="text-ink/55">Instalada</dt>
-              <dd className="font-semibold text-ink">{appVersion}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-ink/55">Disponible</dt>
-              <dd className="font-semibold text-ink">{latestVersion?.displayVersion || "Por comprobar"}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-ink/55">Estado</dt>
-              <dd className="font-semibold text-ink">{!latestVersion?.version ? "sin verificar" : compareVersions(latestVersion.version, appBuildVersion) > 0 ? "actualización disponible" : "actualizado"}</dd>
-            </div>
-          </dl>
-        </div>
-      </Card>
-
+    <div className="space-y-3">
       {changelog.map((release,index) => (
         <Card key={release.version}>
           <details open={index===0}>

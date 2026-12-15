@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { ChevronDown, ChevronUp, Download, LayoutGrid, List, RotateCcw } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -29,23 +30,6 @@ export function History() {
   const [sort, setSort] = useState("desc");
   const [expandedScheduleId, setExpandedScheduleId] = useState("");
   const past = getPastSchedules(schedules).filter((schedule) => !schedule.deleted && (schedule.status === "realizado" || schedule.date));
-  const usedSongIds = useMemo(() => new Set(past.flatMap((schedule) => (schedule.songs || []).map((entry) => entry.songId).filter(Boolean))), [past]);
-  const activeSongs = songs.filter((song) => !song.deleted);
-  const withoutAppHistory = activeSongs.filter((song) => !usedSongIds.has(song.id)).slice(0, 8);
-  const sungBefore = usedSongIds.size;
-  const realUsage = useMemo(() => {
-    const counts = new Map();
-    past.forEach((schedule) => {
-      (schedule.songs || []).forEach((entry) => {
-        const key = entry.songId || entry.titleSnapshot;
-        if (!key) return;
-        const existing = counts.get(key) || { id: entry.songId, title: entry.titleSnapshot, count: 0 };
-        existing.count += 1;
-        counts.set(key, existing);
-      });
-    });
-    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5);
-  }, [past]);
   const pastPending = useMemo(() => past
     .map((schedule) => ({ schedule, review: reviewServiceSchedule(schedule, songs, schedules) }))
     .filter((item) => item.review.score < 100)
@@ -281,7 +265,7 @@ export function History() {
 
       <aside className="space-y-4">
         <Card>
-          <h3 className="font-bold text-ink">Pendientes detectados en servicios pasados</h3>
+          <h3 className="font-bold text-ink">Pendientes recientes</h3>
           <div className="mt-4 space-y-3">
             {pastPending.length ? pastPending.map(({ schedule, review }) => (
               <button key={schedule.id || `${schedule.date}-${schedule.time}`} type="button" onClick={() => setExpandedScheduleId(schedule.id || `${schedule.date}-${schedule.time}`)} className="w-full rounded-2xl bg-ink/5 p-3 text-left transition hover:bg-brass/10">
@@ -294,37 +278,7 @@ export function History() {
             )) : <p className="text-sm text-ink/55">No hay pendientes registrados.</p>}
           </div>
         </Card>
-        <Card>
-          <h3 className="font-bold text-ink">Resumen del repertorio</h3>
-          <dl className="mt-4 space-y-3 text-sm">
-            <div className="flex justify-between gap-4 rounded-2xl bg-ink/5 p-3"><dt className="text-ink/55">Cantos totales</dt><dd className="font-bold text-ink">{activeSongs.length}</dd></div>
-            <div className="flex justify-between gap-4 rounded-2xl bg-ink/5 p-3"><dt className="text-ink/55">Ya se ha cantado</dt><dd className="font-bold text-ink">{sungBefore}</dd></div>
-            <div className="flex justify-between gap-4 rounded-2xl bg-ink/5 p-3"><dt className="text-ink/55">Sin historial</dt><dd className="font-bold text-ink">{withoutAppHistory.length}</dd></div>
-          </dl>
-        </Card>
-        <Card>
-          <h3 className="font-bold text-ink">Cantos más usados en historial</h3>
-          <p className="mt-1 text-xs text-ink/45">Según programaciones registradas, no valores heredados.</p>
-          <div className="mt-4 space-y-3">
-            {realUsage.length ? realUsage.map((entry) => (
-              <div key={entry.id || entry.title} className="flex items-center justify-between rounded-2xl bg-ink/5 p-3">
-                <SongNameLink songId={entry.id} title={entry.title} songs={songs} className="text-sm">{entry.title}</SongNameLink>
-                <span className="rounded-xl bg-white px-2 py-1 text-xs font-bold text-ink">{entry.count}</span>
-              </div>
-            )) : <p className="text-sm text-ink/55">Sin historial</p>}
-          </div>
-        </Card>
-        <Card>
-          <h3 className="font-bold text-ink">Sin fecha de último uso registrada</h3>
-          <div className="mt-4 space-y-3">
-            {withoutAppHistory.map((song) => (
-              <div key={song.id} className="rounded-2xl bg-ink/5 p-3">
-                <SongNameLink songId={song.id} title={song.title} songs={songs} className="text-sm">{song.title}</SongNameLink>
-                <p className="text-xs text-ink/55">{song.sungBefore ? "Ya se ha cantado históricamente" : "Sin historial previo marcado"}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
+        <Link className="block rounded-xl border border-ink/10 p-3 text-center text-sm font-semibold text-ink dark:border-white/10" to="/estadisticas">Ver rotación del repertorio →</Link>
       </aside>
     </div>
   );

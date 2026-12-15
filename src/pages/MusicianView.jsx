@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Listen } from "../components/ui/Listen";
 import { pdf } from "@react-pdf/renderer";
-import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, ChevronLeft, ChevronRight, Download, ExternalLink, Eye, FileStack, FileText, Headphones, Maximize2, Minimize2, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, ChevronLeft, ChevronRight, Download, Eye, FileStack, FileText, Headphones, Maximize2, Minimize2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -24,7 +24,7 @@ import { useMusicData } from "../hooks/useMusicData";
 import { formatDate, getCurrentOrNextSchedule, todayString } from "../services/dateUtils";
 import { isPlannedSpecial, plannedServiceLabel, plannedSongStatusLabel } from "../services/plannedSong";
 import { ServiceSheetDocument, buildServiceSongs, getServiceDisplayLabel, getServiceFileName } from "../services/serviceSheetPdf";
-import { downloadBlob, getSongPdfSource, mergePdfFiles, mergeServiceLocalPdfs } from "../services/mergeServicePdfs";
+import { downloadBlob, mergePdfFiles, mergeServiceLocalPdfs } from "../services/mergeServicePdfs";
 import { getOutstandingSongFollowUps, getReplacementCandidates, reviewServiceSchedule } from "../services/smartRecommendations";
 import { canUseVocalPractice, shouldShowMusicalKeyForUser } from "../services/memberPresentation";
 import { cleanupExpiredTemporaryServicePdfs, deleteTemporaryServicePdf, getTemporaryServicePdf, saveTemporaryServicePdf } from "../services/temporaryServicePdfStore";
@@ -46,25 +46,11 @@ const compactDate = (dateString) => {
 
 const selectorLabel = (schedule) => `${getServiceDisplayLabel(schedule)} · ${compactDate(schedule.date)} · ${schedule.time || "Sin hora"}`;
 
-const linkButtonClass = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-ink shadow-soft ring-1 ring-ink/10 transition hover:bg-linen";
-
 const toLocalDateString = (date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-};
-
-const accentTextColor = (hex = "#b6945f") => {
-  const match = String(hex).match(/^#([0-9a-f]{6})$/i);
-  if (!match) return "#ffffff";
-  const value = match[1];
-  const channels = [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16) / 255);
-  const luminance = channels.reduce((sum, channel, index) => {
-    const linear = channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    return sum + linear * [0.2126, 0.7152, 0.0722][index];
-  }, 0);
-  return luminance > 0.42 ? "#111111" : "#ffffff";
 };
 
 function getScheduledSongOptions(schedule = {}, songs = []) {
@@ -191,10 +177,9 @@ export function MusicianView({ mediaMode = false }) {
   const [printingSheet, setPrintingSheet] = useState(false);
   const [sheetError, setSheetError] = useState("");
   const [showSheet, setShowSheet] = useState(false);
-  const [showServicePdfs, setShowServicePdfs] = useState(false);
+  const rehearsal = useRef(null);
   const [showLocalMerge, setShowLocalMerge] = useState(false);
   const [showSpecialProgramEditor, setShowSpecialProgramEditor] = useState(false);
-  const [activePdfIndex, setActivePdfIndex] = useState(0);
   const [localFiles, setLocalFiles] = useState([]);
   const [mergeResult, setMergeResult] = useState(null);
   const [replaceTarget, setReplaceTarget] = useState(null);
@@ -203,7 +188,6 @@ export function MusicianView({ mediaMode = false }) {
   const [temporaryMergedPdf, setTemporaryMergedPdf] = useState(null);
   const [temporaryMergedPdfUrl, setTemporaryMergedPdfUrl] = useState("");
   const [programDraft, setProgramDraft] = useState([]);
-  const [serviceReviewOpen, setServiceReviewOpen] = useState(false);
   const [pickerExpanded, setSchedulePickerOpen] = useState(null);
   const [emptyDateSelected, setEmptyDateSelected] = useState(() => savedSelection.emptyDateSelected === true);
   const [practiceSong, setPracticeSong] = useState(null);
@@ -212,7 +196,6 @@ export function MusicianView({ mediaMode = false }) {
   const [pickerDate, setPickerDate] = useState(() => searchParams.get("date") || savedSelection.date || today);
   const showMusicalKey = shouldShowMusicalKeyForUser(profile);
   const showVocalPractice = canUseVocalPractice(profile);
-  const accentColor = profile?.accentColor || "#b6945f";
   const filterByArtist = (artist) => {
     const value = String(artist || "").trim();
     if (!value) return;
@@ -300,9 +283,7 @@ export function MusicianView({ mediaMode = false }) {
     if (firstSchedule?.id) next.set("schedule", firstSchedule.id);
     else next.delete("schedule");
     setSearchParams(next, { replace: true });
-    setActivePdfIndex(0);
     if (!firstSchedule) {
-      setShowServicePdfs(false);
       setShowLocalMerge(false);
       setShowSpecialProgramEditor(false);
       setReplaceTarget(null);
@@ -336,19 +317,6 @@ export function MusicianView({ mediaMode = false }) {
       setPrintingSheet(false);
     }
   };
-  const activePdfSong = serviceSongs[activePdfIndex] || serviceSongs[0];
-  useEffect(() => {
-    if (!showServicePdfs) return;
-    const change = event => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.("select,input,textarea,[contenteditable]")) return;
-      const step = ["ArrowRight","PageDown"].includes(event.key) ? 1 : ["ArrowLeft","PageUp"].includes(event.key) ? -1 : 0;
-      if (!step) return;
-      event.preventDefault();
-      setActivePdfIndex(i => Math.max(0, Math.min(serviceSongs.length - 1, i + step)));
-    };
-    window.addEventListener("keydown", change);
-    return () => window.removeEventListener("keydown", change);
-  }, [showServicePdfs, serviceSongs.length]);
   useEffect(() => {
     if (!focusMode || !navigator.wakeLock) return;
     let lock, disposed = false;
@@ -612,16 +580,8 @@ export function MusicianView({ mediaMode = false }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Rehearsal key={selectionStorageKey + selectedSchedule.id} storageKey={selectionStorageKey + ":practice:" + selectedSchedule.id}
-              songs={serviceSongs} showKey={showMusicalKey} service={getServiceDisplayLabel(selectedSchedule) + " · " + formatDate(selectedSchedule.date)} />
-            {nextSchedule && nextSchedule.id !== selectedSchedule.id ? (
-              <Button variant="light" onClick={selectNextSchedule}>
-                Próxima programación
-              </Button>
-            ) : null}
-            <Button variant="darkSubtle" onClick={() => { setSchedulePickerOpen(true); selectPickerDate(today); }}>
-              Hoy
-            </Button>
+            <Rehearsal ref={rehearsal} key={selectionStorageKey + selectedSchedule.id} storageKey={selectionStorageKey + ":practice:" + selectedSchedule.id}
+              songs={serviceSongs} showKey={showMusicalKey} />
             <Listen songs={serviceSongs} />
             {focusMode ? (
               <Button variant="light" onClick={exitFocusMode}>
@@ -640,16 +600,14 @@ export function MusicianView({ mediaMode = false }) {
       ) : null}
 
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-brass" />
-            <div>
-              <h3 className="font-bold text-ink">Cambiar servicio</h3>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="subtle" aria-expanded={schedulePickerOpen} onClick={() => setSchedulePickerOpen(!schedulePickerOpen)}>
-            {schedulePickerOpen ? "Ocultar calendario" : "Seleccionar otro servicio"}
+            <CalendarDays size={17}/>{schedulePickerOpen ? "Ocultar calendario" : "Cambiar servicio"}
           </Button>
+          {schedulePickerOpen && <>
+            <Button variant="secondary" onClick={() => selectPickerDate(today)}>Hoy</Button>
+            {nextSchedule && nextSchedule.id !== selectedSchedule?.id && <Button variant="secondary" onClick={selectNextSchedule}>Próximo servicio</Button>}
+          </>}
         </div>
         {schedulePickerOpen ? <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_360px]">
           <MusicianScheduleCalendar schedules={schedules} plannedNewSongs={mediaMode ? plannedNewSongs : []} selectedDate={pickerDate} onSelectDate={selectPickerDate} />
@@ -660,6 +618,7 @@ export function MusicianView({ mediaMode = false }) {
                 type="button"
                 onClick={() => {
                   setSelectedId(schedule.id);
+                  setSchedulePickerOpen(false);
                   setEmptyDateSelected(false);
                   const next = new URLSearchParams(searchParams);
                   next.set("schedule", schedule.id);
@@ -697,28 +656,28 @@ export function MusicianView({ mediaMode = false }) {
         ) : null}
         {selectedSchedule ? (
           <>
-        {serviceReview && !isViewer ? (
-          <div className="mt-4">
-            <ServiceReviewPanel review={serviceReview} compact interactive open={serviceReviewOpen} onToggle={() => setServiceReviewOpen((current) => !current)} />
-          </div>
-        ) : null}
-        <details className="mt-4 border-t border-ink/10 pt-3 dark:border-white/10">
-          <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Documentos del servicio · {serviceSongs.filter(s => s.pdfUrl).length}/{serviceSongs.length} PDF</summary>
+        {serviceReview && !isViewer && (
+          <details key={selectedSchedule.id} className="mt-3 border-t border-ink/10 pt-2 dark:border-white/10">
+            <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Preparación · {Math.round(serviceReview.score)}%</summary>
+            <ServiceReviewPanel review={serviceReview} compact />
+          </details>
+        )}
+        <details className="mt-2 border-t border-ink/10 pt-3 dark:border-white/10">
+          <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Descargas · {serviceSongs.filter(s => s.pdfUrl).length}/{serviceSongs.length} PDF</summary>
           {canEdit && <div className="mt-3 flex flex-wrap items-center gap-3">
             <Button variant="secondary" onClick={downloadServiceSheet} isLoading={printingSheet}><FileText size={16}/>Descargar hoja del servicio</Button>
             <span className="text-sm text-ink/65">Orden, tonos, notas y enlaces</span>
             {sheetError && <p role="alert" className="text-sm text-red-700">{sheetError}</p>}
           </div>}
-        <div className="mt-4 rounded-3xl border border-ink/10 bg-white/80 p-4 dark:border-white/10 dark:bg-white/5">
+        <div className="mt-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h4 className="font-bold text-ink">PDF unido del servicio</h4>
+
               {temporaryMergedPdf?.omitted?.length ? (
                 <p className="mt-2 text-xs font-semibold text-brass">Se generó parcial: {temporaryMergedPdf.omitted.length} canto(s) no se pudieron incluir.</p>
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => { setActivePdfIndex(0); setShowServicePdfs(true); }} data-tour="service-pdfs">Ver PDFs individuales</Button>
               {temporaryMergedPdf ? (
                 <>
                   <Button variant="secondary" onClick={openTemporaryMergedPdf}>Abrir PDF unido</Button>
@@ -730,7 +689,7 @@ export function MusicianView({ mediaMode = false }) {
                 <>
                   <Button isLoading={isMergingServiceLocal} onClick={mergeServiceFromPublicPdfs} data-tour="service-local-merge">Generar PDF unido</Button>
 
-                  <Button variant="secondary" onClick={() => setShowLocalMerge(true)}>Unir desde mi computadora</Button>
+                  <Button variant="subtle" onClick={() => setShowLocalMerge(true)}>Usar archivos propios</Button>
                 </>
               )}
             </div>
@@ -766,10 +725,10 @@ export function MusicianView({ mediaMode = false }) {
       {selectedSchedule ? (
         <>
       <div className="grid gap-4">
-        {serviceSongs.map((song) => (
+        {serviceSongs.map((song, songIndex) => (
           <Card
             key={`${song.index}-${song.title}`}
-            className={`service-song-card group relative overflow-hidden ${focusMode ? "p-5 sm:p-6 md:p-8" : "p-4 md:p-5"} ${isAdmin ? "pr-14 md:pr-16" : ""}`}
+            className={`service-song-card group relative overflow-hidden ${focusMode ? "p-5 sm:p-6 md:p-8" : "p-4 md:p-5"} ${isAdmin ? "xl:pr-16" : ""}`}
             style={songCoverAccentStyle(song)}
           >
             <SongCoverBackdrop song={song} />
@@ -789,7 +748,7 @@ export function MusicianView({ mediaMode = false }) {
                 {song.index}
               </div>
               <div className="min-w-0">
-                <div className="flex min-w-0 items-start gap-3">
+                <div className={`flex min-w-0 items-start gap-3 ${isAdmin ? "pr-10 xl:pr-0" : ""}`}>
                   <SongCoverImage
                     song={song}
                     wrapperClassName="h-11 w-11 rounded-xl border border-white/10 shadow-soft sm:h-20 sm:w-20 lg:h-24 lg:w-24"
@@ -816,40 +775,31 @@ export function MusicianView({ mediaMode = false }) {
                     ) : null}
                   </div>
                 </div>
-                {song.notes ? <p className="service-song-secondary mt-2 text-base text-ink/75 dark:text-white/70">{song.notes}</p> : null}
+                {(song.entry?.notes || song.notes) && <p className="service-song-secondary mt-2 text-sm text-ink/75 dark:text-white/70">{song.entry?.notes || song.notes}</p>}
                 {!isViewer ? <SongFollowUpNotice issues={getOutstandingSongFollowUps(song.entry.songId, schedules, selectedSchedule).slice(0, 1)} /> : null}
               </div>
-              <div className="col-start-2 flex flex-wrap items-center gap-2 xl:col-start-auto xl:justify-end">
-                {song.pdfUrl ? (
-                  <a
-                    className="relative inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-ink/10 bg-white/80 px-3 text-brass shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brass/40 hover:shadow-soft active:scale-95 dark:border-white/15 dark:bg-black/80 dark:hover:bg-black"
-                    href={song.pdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="Abrir PDF de letra y acordes"
-                    title="Abrir PDF de letra y acordes"
-                  >
-                    <FileText className="h-6 w-6" />
-                    <ExternalLink className="absolute right-1.5 top-1.5 h-2.5 w-2.5" />
-                  </a>
-                ) : null}
+              <div className="col-span-full flex flex-wrap items-center gap-2 empty:hidden xl:col-span-1 xl:justify-end">
+                {(song.previewUrl || song.pdfUrl || song.full?.lyricsSections?.some(s => s.text?.trim())) && (
+                  <Button variant="secondary" className="!px-2" onClick={() => rehearsal.current?.openSong(songIndex)}
+                    aria-label={(song.previewUrl || song.pdfUrl ? "PDF" : "Letra") + " · Ensayar " + song.title}>
+                    <FileText size={18}/>{song.previewUrl || song.pdfUrl ? "PDF" : "Letra"}
+                  </Button>
+                )}
                 <SongExternalLinks youtubeUrl={song.youtubeUrl} spotifyUrl={song.spotifyUrl} songTitle={song.title} />
                 {showVocalPractice ? (
                   <Button
-                    variant="accent"
-                    className="shrink-0"
-                    style={{ backgroundColor: accentColor, color: accentTextColor(accentColor) }}
+                    variant="subtle"
+                    className="!px-2"
                     onClick={() => setPracticeSong(song)}
                   >
                     <Headphones className="h-5 w-5" />
-                    Practicar
+                    Guía vocal
                   </Button>
                 ) : null}
               </div>
-              {showMusicalKey ? <div className="col-start-2 rounded-2xl bg-brass/12 p-4 xl:col-start-auto">
-                <p className="text-xs font-bold uppercase tracking-wide text-brass">Tono</p>
-                <p className="mt-1 text-lg font-bold text-ink">
-                  {song.capo > 0 ? `Capo ${song.capo} · Suena en ${song.keyWithCapo || song.mainKey || "sin tono"}` : `Sin capo · Tono ${song.mainKey || song.keyWithCapo || "sin tono"}`}
+              {showMusicalKey ? <div className="col-span-full rounded-xl bg-brass/10 px-3 py-2 xl:col-span-1">
+                <p className="text-base font-bold text-ink">
+                  {song.capo > 0 ? `Capo ${song.capo} · Suena en ${song.keyWithCapo || song.mainKey || "sin tono"}` : `Tono ${song.mainKey || song.keyWithCapo || "sin tono"}`}
                 </p>
                 {song.capo > 0 && song.mainKey ? <p className="mt-2 text-sm text-ink/55">Tono base: {song.mainKey}</p> : null}
               </div> : null}
@@ -879,54 +829,6 @@ export function MusicianView({ mediaMode = false }) {
       <Modal open={showSheet} title="Programa especial" onClose={() => setShowSheet(false)} wide panelClassName="h-[92dvh] md:h-[90vh] max-w-6xl flex flex-col">
         <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-ink/10 bg-white">
           {sheetUrl ? <iframe title="Programa especial" src={sheetUrl} className="h-full w-full" /> : null}
-        </div>
-      </Modal>
-
-      <Modal open={showServicePdfs} title="PDFs del servicio" onClose={() => setShowServicePdfs(false)} wide panelClassName="h-[96dvh] md:h-[90vh] max-w-7xl flex flex-col">
-        <div className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p aria-live="polite" className="font-bold text-ink">{activePdfSong?.index}. {activePdfSong?.title}</p>
-              <p className="text-xs font-semibold text-ink/65">{serviceSongs[activePdfIndex + 1] ? "Sigue · " + serviceSongs[activePdfIndex + 1].title : "Último canto"} · ← → para cambiar</p>
-              <p className="text-sm text-ink/55">{getServiceDisplayLabel(selectedSchedule)} · {formatDate(selectedSchedule?.date)}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" disabled={activePdfIndex <= 0} onClick={() => setActivePdfIndex((index) => Math.max(0, index - 1))}><ChevronLeft className="h-4 w-4" />Anterior</Button>
-              <Select className="min-w-52" value={activePdfIndex} onChange={(event) => setActivePdfIndex(Number(event.target.value))}>
-                {serviceSongs.map((song, index) => <option key={`${song.index}-${song.title}`} value={index}>{song.index}. {song.title}</option>)}
-              </Select>
-              <Button variant="secondary" disabled={activePdfIndex >= serviceSongs.length - 1} onClick={() => setActivePdfIndex((index) => Math.min(serviceSongs.length - 1, index + 1))}>Siguiente <ChevronRight className="h-4 w-4" /></Button>
-              {activePdfSong?.pdfUrl ? <a className={linkButtonClass} href={activePdfSong.pdfUrl} target="_blank" rel="noreferrer">Abrir PDF <ExternalLink className="h-4 w-4" /></a> : null}
-            </div>
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {serviceSongs.map((song, index) => {
-              const source = getSongPdfSource({ ...song.full, localPdfPath: song.localPdfPath, pdfUrl: song.pdfUrl, pdfPreviewUrl: song.previewUrl });
-              return (
-                <button
-                  key={`${song.index}-${song.title}-jump`}
-                  type="button"
-                  onClick={() => setActivePdfIndex(index)}
-                  className={`min-w-48 rounded-2xl border p-3 text-left text-sm transition ${index === activePdfIndex ? "border-brass bg-brass/10" : "border-ink/10 bg-white hover:border-brass/40"}`}
-                >
-                  <span className="block font-bold text-ink">{song.index}. {song.title}</span>
-                  <span className="mt-1 block text-xs text-ink/55">{source.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="min-h-0 flex-1 overflow-auto rounded-2xl border border-ink/10 bg-white">
-            {activePdfSong?.previewUrl ? (
-              <iframe title={`PDF ${activePdfSong.title}`} src={activePdfSong.previewUrl} className="h-full min-h-[72dvh] w-full md:min-h-full" />
-            ) : (
-              <div className="flex h-full min-h-[60dvh] items-center justify-center p-6 text-center text-sm font-semibold text-ink/60">
-                Este canto no tiene PDF registrado.
-              </div>
-            )}
-          </div>
-          {activePdfSong?.previewUrl ? (
-            <p className="text-sm text-ink/55">Si la vista previa no carga o no se desplaza correctamente, abre el PDF en una pestaña nueva.</p>
-          ) : null}
         </div>
       </Modal>
 

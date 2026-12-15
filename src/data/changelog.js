@@ -1,7 +1,13 @@
-export const appVersion = "1.6.2";
-export const appBuildVersion = "1.0.44";
+export const appVersion = "1.6.3";
+export const appBuildVersion = "1.0.45";
 
 export const changelog = [
+  {
+    version: "1.6.3", date: "2026-12-14", title: "Un solo visor para el ensayo",
+    added: [],
+    changed: ["Ensayar reúne PDF, letra y avance personal", "Repertorio muestra los datos esenciales y concentra la administración en la ficha", "La rotación se consulta en Estadísticas y las novedades en Configuración → Aplicación"],
+    fixed: [], pending: []
+  },
   {
     version: "1.6.2", date: "2026-12-14", title: "Ajustes, repertorio y calendario",
     added: ["Calendario semanal, búsqueda de ajustes e integrantes", "Filtros de frecuencia y notificaciones", "Hoja del servicio para administradores y editores"],

@@ -8,7 +8,6 @@ import { FileDiagnosticPanel } from "../components/ui/FileDiagnosticPanel";
 import { Modal } from "../components/ui/Modal";
 import { SongGithubPdfManager } from "../components/song/SongGithubPdfManager";
 import { SongCoverBackdrop, SongCoverImage, songCoverAccentStyle } from "../components/song/SongCoverArtwork";
-import { SongCoverManager } from "../components/song/SongCoverManager";
 import { SongExternalLinks } from "../components/ui/SongExternalLinks";
 import { useAuth } from "../hooks/useAuth";
 import { useMusicData } from "../hooks/useMusicData";
@@ -73,13 +72,14 @@ export function SongDetail() {
   const spotifyUrl = getSongSpotifyUrl(song);
   const externalChordsUrl = getSongExternalChordsUrl(song);
   const lyricsSections = (song.lyricsSections || []).filter((section) => section.text?.trim());
+  const hasLyrics = Boolean(lyricsSections.length || song.pdfSearchText || song.pdfOcrText || song.pdfText);
   const themeOptions = collectSongThemes(songs, themes);
   const usage = getPastSchedules(schedules)
     .filter((schedule) => !schedule.deleted && schedule.songs?.some((item) => item.songId === song.id))
     .sort((a, b) => `${b.date}${b.time || ""}`.localeCompare(`${a.date}${a.time || ""}`));
   const toneSummary = Number(song.capo || 0) > 0
     ? `Capo ${song.capo} · Suena en ${song.keyWithCapo || song.mainKey || "--"}`
-    : `Sin capo · Tono ${song.mainKey || song.keyWithCapo || "--"}`;
+    : `Tono ${song.mainKey || song.keyWithCapo || "--"}`;
   const plannedEntries = (Array.isArray(plannedNewSongs) ? plannedNewSongs : [])
     .filter((item) => item.songId === song.id && !isPlannedSpecial(item))
     .sort((a, b) => b.plannedDate.localeCompare(a.plannedDate));
@@ -214,20 +214,16 @@ export function SongDetail() {
 
       <div className={`grid gap-5 ${isViewer ? "" : "xl:grid-cols-[1fr_380px]"}`}>
         <div className="space-y-5">
-          <Card>
+          {(youtubeUrl || spotifyUrl || externalChordsUrl || hasLyrics || !pdfUrl) ? <Card>
             <h3 className="text-lg font-bold text-ink">Material de ensayo</h3>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {pdfUrl && <a className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-ink/5 px-3 text-sm font-semibold text-ink" href={pdfUrl} target="_blank" rel="noreferrer"><ExternalLink size={16}/>Abrir PDF</a>}
-              {pdfUrl && !isViewer && <Button variant="subtle" onClick={copyPdf}><Copy size={16}/>Copiar enlace</Button>}
-              <Button variant="secondary" onClick={() => downloadSongLyricsPdf(song)}><FileText size={16}/>Exportar letra</Button>
-            </div>
-            {!pdfUrl && <p className="mt-2 text-sm text-ink/60">PDF de acordes pendiente.</p>}
-            <div className="mt-4 flex flex-wrap gap-3">
+            <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
+              {hasLyrics &&               <Button variant="secondary" onClick={() => downloadSongLyricsPdf(song)}><FileText size={16}/>Exportar letra</Button>}
+
               <SongExternalLinks youtubeUrl={youtubeUrl} spotifyUrl={spotifyUrl} songTitle={song.title} compact={false} />
               {externalChordsUrl ? <a href={externalChordsUrl} target="_blank" rel="noreferrer"><Button variant="subtle"><ExternalLink className="h-4 w-4" />Acordes externos</Button></a> : null}
-              {!youtubeUrl && !spotifyUrl && !externalChordsUrl ? <p className="text-sm text-ink/55">Sin enlaces de escucha registrados.</p> : null}
             </div>
-          </Card>
+            {!pdfUrl && <p className="mt-2 text-sm text-ink/60">PDF de acordes pendiente.</p>}
+          </Card> : null}
 
           {!isViewer && song.internalNotes ? <Card>
             <h3 className="text-lg font-bold text-ink">Comentario</h3>
@@ -275,14 +271,11 @@ export function SongDetail() {
           <Card>
             <h3 className="font-bold text-ink">Datos musicales</h3>
             <dl className="mt-4 space-y-2">
-              <InfoRow label="Tema principal" value={song.mainTheme} />
-              <InfoRow label="Otros temas" value={(song.otherThemes || []).join(", ")} />
-              {showMusicalKey ? <InfoRow label="Tono" value={toneSummary} /> : null}
               {Number(song.capo || 0) > 0 ? <InfoRow label="Tono base" value={song.mainKey} /> : null}
               <InfoRow label="Cambio de tono" value={song.hasKeyChange ? "Sí" : "No"} />
               <InfoRow label="Formato" value={song.format} />
-              <InfoRow label="Ya se ha cantado" value={song.sungBefore ? "Sí" : "No"} />
-              <InfoRow label="Última vez en la app" value={usage[0] ? formatScheduleDateWithService(usage[0]) : song.lastUsedAt ? formatDate(song.lastUsedAt) : "Sin registro"} />
+              {!usage.length && song.sungBefore && <InfoRow label="Uso anterior al registro" value="Sí" />}
+              {!usage.length && song.lastUsedAt && <InfoRow label="Última vez" value={formatDate(song.lastUsedAt)} />}
               <InfoRow label="Índice PDF" value={song.pdfIndexStatus === "indexed" ? "PDF indexado" : song.pdfIndexStatus === "no_text" ? "Sin texto seleccionable" : song.pdfIndexStatus === "failed" ? "Error al indexar" : "PDF no indexado"} />
             </dl>
           </Card>
@@ -314,9 +307,8 @@ export function SongDetail() {
       {!isViewer && (canEdit || canDelete || song.localPdfPath) && (
         <Card>
           <details>
-            <summary className="cursor-pointer font-semibold text-ink">Administrar portada y archivos</summary>
+            <summary className="cursor-pointer font-semibold text-ink">Administrar archivos y canto</summary>
             <div className="mt-4 space-y-4">
-              {canEdit && <SongCoverManager song={song}/>}
               {canEdit && <SongGithubPdfManager song={song}/>}
               {song.localPdfPath && pdfUrl && <Button variant="secondary" onClick={async () => setPdfTest(await testPublicPdfPath(song.localPdfPath, song.pdfVersion))}><CheckCircle size={16}/>Diagnosticar archivo</Button>}
               <FileDiagnosticPanel result={pdfTest}/>
@@ -345,7 +337,7 @@ export function SongDetail() {
               />
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 pb-[env(safe-area-inset-bottom)]">
-              <p className="text-xs text-ink/55 dark:text-white/60 sm:text-sm">Puedes deslizar el documento dentro de esta ventana.</p>
+              {!isViewer && <Button variant="subtle" onClick={copyPdf}><Copy size={16}/>Copiar enlace</Button>}
               <a href={pdfUrl} target="_blank" rel="noreferrer">
                 <Button variant="secondary"><ExternalLink className="h-4 w-4" />Abrir en otra pestaña</Button>
               </a>

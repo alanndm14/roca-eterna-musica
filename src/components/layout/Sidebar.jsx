@@ -14,7 +14,7 @@ export function Sidebar({
   onNavigate
 }) {
   const visibleName = profile?.preferredDisplayName || profile?.displayName || profile?.email;
-  const navItems = getVisibleNavItems(profile);
+  const navItems = getVisibleNavItems(profile).filter(item => !item.searchOnly);
 
   return (
     <aside className={`app-sidebar fixed left-0 top-0 hidden h-screen flex-col bg-ink px-4 py-6 text-white transition-all duration-200 lg:flex ${collapsed ? "w-20" : "w-64"}`}>

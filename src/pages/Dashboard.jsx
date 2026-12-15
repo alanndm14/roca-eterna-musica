@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Listen } from "../components/ui/Listen";
-import { BellRing, CalendarPlus, Clock, ExternalLink, FileClock, ListPlus, Music2, RotateCcw, Sparkles } from "lucide-react";
+import { BellRing, CalendarPlus, Clock, ExternalLink, FileClock, Music2, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { SongExternalLinks } from "../components/ui/SongExternalLinks";
@@ -325,7 +325,7 @@ export function Dashboard() {
           <div className="relative z-10">
             <p className="text-xs font-semibold uppercase tracking-widest text-amber-200">{upcoming ? getServiceDisplayLabel(upcoming) : "Próximo servicio"}</p>
             <h2 className="mt-3 text-3xl font-bold md:text-4xl">
-              {upcoming ? <Link className="hover:underline" to={scheduleRoute(upcoming)}>{formatDate(upcoming.date)}</Link> : "Sin próxima programación"}
+              {upcoming ? formatDate(upcoming.date) : "Sin próxima programación"}
             </h2>
             {upcoming && (
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-white/90">
@@ -337,14 +337,13 @@ export function Dashboard() {
               <p className="mt-5 max-w-3xl text-sm leading-6 text-white/62">{upcoming.generalNotes}</p>
             ) : null}
             <div className="flex flex-wrap gap-2 empty:hidden mt-6">
-              {upcoming && <Link className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-ink dark:!bg-teal-900" to={(canEdit ? "/musicos" : "/servicios") + "?schedule=" + encodeURIComponent(upcoming.id)}>Preparar servicio</Link>}
+              {upcoming && <Link className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-ink dark:!bg-teal-900" to={(canEdit ? "/musicos" : "/servicios") + "?schedule=" + encodeURIComponent(upcoming.id)}>Abrir servicio</Link>}
               <Listen songs={upcomingSongs} />
             </div>
             <div className="mt-5 flex flex-wrap gap-4 text-sm font-medium text-white/90">
-              <Link className="inline-flex items-center gap-2 hover:underline" to={canEdit ? "/programacion" : "/servicios"}>
-                <CalendarPlus size={16}/>{canEdit ? "Nueva programación" : "Todos los servicios"}
-              </Link>
-              {canEdit && <Link className="inline-flex items-center gap-2 hover:underline" to="/repertorio"><ListPlus size={16}/>Repertorio</Link>}
+              {(canEdit || !upcoming) && <Link className="inline-flex items-center gap-2 hover:underline" to={canEdit ? "/programacion" : "/servicios"}>
+                <CalendarPlus size={16}/>{canEdit ? "Programar" : "Todos los servicios"}
+              </Link>}
             </div>
           </div>
         </Card>

@@ -6,19 +6,17 @@ import { appLogo, fallbackAppLogo } from "../../assets/logo";
 import { Button } from "./Button";
 
 const allSteps = [
-  { route: "/", target: '[data-tour="nav-inicio"]', title: "Inicio", text: "Proximo servicio, pendientes y accesos rapidos.", roles: ["admin", "editor", "viewer"] },
+  { route: "/", target: '[data-tour="nav-inicio"]', title: "Inicio", text: "Próximo servicio y orden de cantos.", roles: ["admin", "editor", "viewer"] },
   { route: "/repertorio", target: '[data-tour="nav-repertorio"]', title: "Repertorio", text: "Consulta cantos, tonos, temas, PDFs y enlaces.", roles: ["admin", "editor", "viewer"] },
   { route: "/repertorio", target: '[data-tour="song-add"]', title: "Agregar canto", text: "Agrega o edita repertorio del ministerio.", roles: ["admin", "editor"] },
   { route: "/programacion", target: '[data-tour="nav-programacion"]', title: "Programación", text: "Calendario, servicios y cantos en orden.", roles: ["admin", "editor"] },
   { route: "/programacion", target: '[data-tour="schedule-new"]', title: "Nueva programación", text: "Crea servicios usando la fecha seleccionada.", roles: ["admin", "editor"] },
-  { route: "/musicos", target: '[data-tour="nav-musicos"]', title: "Servicios", text: "Calendario, cantos, PDFs y documentos del servicio.", roles: ["admin", "editor"] },
-  { route: "/servicios", target: '[data-tour="nav-servicios"]', title: "Servicios", text: "Calendario, cantos nuevos, PDFs y enlaces.", roles: ["viewer"] },
-  { route: "/musicos", target: '[data-tour="service-local-merge"]', title: "Unir PDFs", text: "Une PDFs locales publicados en la app.", roles: ["admin", "editor"] },
+  { route: "/musicos", target: '[data-tour="nav-musicos"]', title: "Servicios", text: "En Ensayar puedes leer PDFs y letras, pasar de canto y marcar tu avance.", roles: ["admin", "editor"] },
+  { route: "/servicios", target: '[data-tour="nav-servicios"]', title: "Servicios", text: "En Ensayar puedes leer PDFs y letras, pasar de canto y marcar tu avance.", roles: ["viewer"] },
   { route: "/historial", target: '[data-tour="nav-historial"]', title: "Historial", text: "Consulta servicios pasados registrados.", roles: ["admin", "editor"] },
   { route: "/estadisticas", target: '[data-tour="nav-estadisticas"]', title: "Estadísticas", text: "Analiza repertorio por tema, tono y uso.", roles: ["admin", "editor"] },
-  { route: "/configuracion", target: '[data-tour="nav-configuracion"]', title: "Configuración", text: "Preferencias personales y ayuda.", roles: ["admin", "editor", "viewer"] },
+  { route: "/configuracion", target: '[data-tour="nav-configuracion"]', title: "Configuración", text: "Preferencias, notificaciones y ayuda.", roles: ["admin", "editor", "viewer"] },
   { route: "/auditoria", target: '[data-tour="nav-auditoria"]', title: "Auditoría", text: "Revisa cambios y restaura versiones.", roles: ["admin"] },
-  { route: "/actualizaciones", target: '[data-tour="nav-actualizaciones"]', title: "Actualizaciones", text: "Consulta cambios de cada version.", roles: ["admin", "editor"] },
   { route: "/configuracion", target: null, title: "Listo", text: "Puedes volver a abrir esta guía desde Ayuda.", roles: ["admin", "editor", "viewer"] }
 ];
 

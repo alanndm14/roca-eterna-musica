@@ -21,7 +21,7 @@ export const navItems = [
   { label: "Estadísticas", path: "/estadisticas", icon: BarChart3, tourId: "nav-estadisticas", roles: ["admin", "editor"] },
   { label: "Configuración", path: "/configuracion", icon: Settings, tourId: "nav-configuracion", roles: ["admin", "editor", "viewer"] },
   { label: "Auditoría", path: "/auditoria", icon: FileClock, tourId: "nav-auditoria", roles: ["admin"] },
-  { label: "Actualizaciones", path: "/actualizaciones", icon: History, tourId: "nav-actualizaciones", roles: ["admin", "editor"] }
+  { searchOnly: true, label: "Actualizaciones", path: "/actualizaciones", icon: History, tourId: "nav-actualizaciones", roles: ["admin", "editor"] }
 ];
 
 const normalizeProfile = (profileOrRole = "viewer") => (
@@ -45,7 +45,7 @@ const mobilePrimaryOrder = ["/", "/repertorio", "/programacion", "/musicos"];
 
 export const getMobilePrimaryItems = (profileOrRole = "viewer") => {
   const profile = normalizeProfile(profileOrRole);
-  const visible = getVisibleNavItems(profile);
+  const visible = getVisibleNavItems(profile).filter(item=>!item.searchOnly);
   if (profile.role === "viewer") return visible;
   return mobilePrimaryOrder
     .map((path) => visible.find((item) => item.path === path))
@@ -54,7 +54,7 @@ export const getMobilePrimaryItems = (profileOrRole = "viewer") => {
 };
 export const getMobileExtraItems = (profileOrRole = "viewer") =>
   getVisibleNavItems(profileOrRole)
-    .filter((item) => !getMobilePrimaryItems(profileOrRole).some((primary) => primary.path === item.path))
+    .filter((item) => !item.searchOnly && !getMobilePrimaryItems(profileOrRole).some((primary) => primary.path === item.path))
     .map((item) => (item.path === "/configuracion" ? { ...item, icon: UsersRound } : item));
 
 export const mobilePrimaryItems = getMobilePrimaryItems("admin");

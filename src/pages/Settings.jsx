@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
 import { BellRing, Database, Download, FileSearch, HelpCircle, Image as ImageIcon, LogOut, Palette, Save, Tags, Trash2, Upload, UserPlus } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -636,7 +637,7 @@ export function Settings() {
   const areas = [
     ["personal","Mi cuenta","mis preferencias modo oscuro tema colores acento sesión cerrar nombre"],
     ["alerts","Notificaciones","avisos recordatorios dispositivos permisos push diagnóstico"],
-    ["app","Aplicación","ayuda instalar actualizar actualización versión guía"],
+    ["app","Aplicación","ayuda instalar actualizar actualización actualizaciones versión guía novedades"],
     isFullAdmin && ["church","Iglesia","institucional nombre logo líderes horarios categorías tipos de canto servicios tonalidad"],
     (isFullAdmin || isEditor) && ["catalog","Repertorio","temas fusionar " + (isFullAdmin ? "importar csv archivos pdf buscar índice" : "")],
     canManageAccess && ["access","Equipo","correos autorizados usuarios acceso permisos roles músicos coristas medios"],
@@ -1036,21 +1037,10 @@ export function Settings() {
         {!isViewer ? (
         <Card>
           <h2 className="text-xl font-bold text-ink">Actualizar app</h2>
-          <p className="mt-3 text-sm leading-6 text-ink/60">Limpia caché local y recarga si la PWA muestra una versión vieja.</p>
-          <dl className="mt-4 grid gap-2 rounded-2xl bg-ink/5 p-3 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-ink/55">Versión instalada</dt>
-              <dd className="font-semibold text-ink">{appVersion}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-ink/55">Última versión disponible</dt>
-              <dd className="font-semibold text-ink">{latestVersion?.displayVersion || (latestVersion ? appVersion : "sin revisar")}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-ink/55">Estado</dt>
-              <dd className="font-semibold text-ink">{latestVersion?.version && compareVersions(latestVersion.version, appBuildVersion) > 0 ? "actualización disponible" : "actualizado"}</dd>
-            </div>
-          </dl>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-ink/65">
+            <span>Versión {appVersion}{latestVersion?.version && compareVersions(latestVersion.version,appBuildVersion)>0 ? " · Disponible " + latestVersion.displayVersion : ""}</span>
+            <Link className="font-semibold text-ink underline underline-offset-4" to="/actualizaciones">Ver novedades</Link>
+          </div>
           <Button className="mt-4 w-full" variant="secondary" onClick={refreshApp} disabled={isRefreshingApp}>
             {isRefreshingApp ? "Actualizando..." : latestVersion?.version && compareVersions(latestVersion.version, appBuildVersion) > 0 ? "Actualizar ahora" : "Buscar y actualizar"}
           </Button>
