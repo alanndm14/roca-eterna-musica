@@ -14,8 +14,7 @@ import {
 export const navItems = [
   { label: "Inicio", path: "/", icon: Home, tourId: "nav-inicio", roles: ["admin", "editor", "viewer"] },
   { label: "Repertorio", path: "/repertorio", icon: ListMusic, tourId: "nav-repertorio", roles: ["admin", "editor", "viewer"] },
-  { label: "Programación", path: "/programacion", icon: CalendarDays, tourId: "nav-programacion", roles: ["admin", "editor"] },
-  { label: "Servicios", path: "/musicos", icon: PanelsTopLeft, tourId: "nav-musicos", roles: ["admin", "editor"] },
+  { label: "Servicios", keywords: "programación programar ensayo", path: "/programacion", icon: CalendarDays, tourId: "nav-programacion", roles: ["admin", "editor"] },
   { label: "Servicios", path: "/servicios", icon: PanelsTopLeft, tourId: "nav-servicios", roles: ["viewer"] },
   { label: "Historial", path: "/historial", icon: Clock3, tourId: "nav-historial", roles: ["admin", "editor"] },
   { label: "Estadísticas", path: "/estadisticas", icon: BarChart3, tourId: "nav-estadisticas", roles: ["admin", "editor"] },
@@ -41,7 +40,7 @@ export const getVisibleNavItems = (profileOrRole = "viewer") => {
   ));
 };
 
-const mobilePrimaryOrder = ["/", "/repertorio", "/programacion", "/musicos"];
+const mobilePrimaryOrder = ["/", "/repertorio", "/programacion"];
 
 export const getMobilePrimaryItems = (profileOrRole = "viewer") => {
   const profile = normalizeProfile(profileOrRole);

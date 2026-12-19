@@ -1,12 +1,12 @@
 {
-  "version": "1.0.45",
-  "displayVersion": "1.6.3",
-  "buildVersion": "1.0.45",
-  "releaseId": "2026-12-14-simplify",
-  "date": "2026-12-14",
+  "version": "1.0.46",
+  "displayVersion": "1.6.4",
+  "buildVersion": "1.0.46",
+  "releaseId": "2026-12-19-servicios",
+  "date": "2026-12-19",
   "critical": false,
   "silent": false,
   "changes": [
-    "PDF y letra en Ensayar. Menos controles repetidos en la aplicación."
+    "Programación y ensayo en Servicios. Mejoras en búsquedas, temas e importación."
   ]
 }

@@ -337,7 +337,7 @@ export function Dashboard() {
               <p className="mt-5 max-w-3xl text-sm leading-6 text-white/62">{upcoming.generalNotes}</p>
             ) : null}
             <div className="flex flex-wrap gap-2 empty:hidden mt-6">
-              {upcoming && <Link className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-ink dark:!bg-teal-900" to={(canEdit ? "/musicos" : "/servicios") + "?schedule=" + encodeURIComponent(upcoming.id)}>Abrir servicio</Link>}
+              {upcoming && <Link className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-ink dark:!bg-teal-900" to={(canEdit ? "/programacion?view=servicio&schedule=" : "/servicios?schedule=") + encodeURIComponent(upcoming.id)}>Abrir servicio</Link>}
               <Listen songs={upcomingSongs} />
             </div>
             <div className="mt-5 flex flex-wrap gap-4 text-sm font-medium text-white/90">

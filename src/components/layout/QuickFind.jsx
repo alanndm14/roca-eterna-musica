@@ -20,7 +20,7 @@ export function QuickFind({ songs, profile }) {
     return () => window.removeEventListener("keydown",key);
   },[]);
   const term = normalizeSearchText(query.trim());
-  const pages = getVisibleNavItems(profile).filter(p => normalizeSearchText(p.label).includes(term));
+  const pages = getVisibleNavItems(profile).filter(p => normalizeSearchText(p.label + " " + (p.keywords || "")).includes(term));
   const results = open && term ? songs.filter(s => normalizeSearchText([s.title,s.artistOrSource,s.mainTheme,...(s.otherThemes || []),s.pdfSearchText,s.lyricsText,s.pdfOcrText].join(" ")).includes(term))
     .sort((a,b) => Number(normalizeSearchText(b.title).includes(term))-Number(normalizeSearchText(a.title).includes(term))).slice(0,15) : [];
   const close = () => { setOpen(false); setQuery(""); };

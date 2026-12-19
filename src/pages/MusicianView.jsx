@@ -1,3 +1,4 @@
+import { ServiceViews } from "../components/layout/ServiceViews";
 ﻿import { Rehearsal } from "../components/practice/Rehearsal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -564,11 +565,12 @@ export function MusicianView({ mediaMode = false }) {
   };
 
   if (!scheduleOptions.length && !mediaMode) {
-    return <EmptyState title="No hay programaciones" text="Cuando exista una programación, aparecerá aquí en una vista limpia para ensayo." />;
+    return <div className="space-y-4"><ServiceViews live /><EmptyState title="Sin servicios" text="En Programar puedes crear el primero." /></div>;
   }
 
   return (
     <div className={`space-y-5 ${focusMode ? "mx-auto max-w-none" : ""}`}>
+      {!mediaMode && !focusMode && <ServiceViews live schedule={selectedSchedule} />}
       {selectedSchedule ? (
       <div ref={selectedServiceRef}>
       <Card className="bg-ink bg-gradient-to-r from-[#163638] to-[#245653] text-white">

@@ -9,8 +9,8 @@ import { Modal } from "../components/ui/Modal";
 import { UpdateProgressOverlay } from "../components/ui/UpdateProgressOverlay";
 import { useAuth } from "../hooks/useAuth";
 import { useMusicData } from "../hooks/useMusicData";
-import { analyzeImport, parseSongsTable } from "../services/importSongs";
-import { canonicalThemeKey, collectSongThemes, getInstitutionalLogo, getSongCategoryOptions, normalizeThemeName, resolveAppLogoForNotification, resolvePublicAssetUrl } from "../services/songUtils";
+import { analyzeImport, mergeImportedSong, parseSongsTable } from "../services/importSongs";
+import { songCategory, countSongThemes, canonicalThemeKey, collectSongThemes, getInstitutionalLogo, getSongCategoryOptions, normalizeThemeName, resolveAppLogoForNotification, resolvePublicAssetUrl } from "../services/songUtils";
 import { diagnosePublicAsset } from "../services/publicPdfTools";
 import { getLastPushResult, isPushBackendConfigured, sendExternalPush } from "../services/externalPush";
 import { cleanupCurrentUserFcmTokens, diagnosePushNotifications, disablePushNotificationsForUser, enablePushNotificationsForUser, getCurrentPushTokenForUser, getLastBackgroundPush, getLastForegroundPush, reinstallMessagingServiceWorker, requestSiteNotificationPermissionOnly, testLocalNotification } from "../services/pushNotifications";
@@ -142,6 +142,10 @@ export function Settings() {
     return window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator?.standalone === true;
   });
   const parsedImport = useMemo(() => parseSongsTable(importText, localSettings.keyPreference || "sharps"), [importText, localSettings.keyPreference]);
+  const importPreview = useMemo(() => parsedImport.songs.slice(0, 10).map(row => {
+    const existing = importMode === "update" && songs.find(song => song.title.trim().toLowerCase() === row.title.trim().toLowerCase());
+    return existing ? { ...mergeImportedSong(existing, row, localSettings.keyPreference), importId: row.importId } : row;
+  }), [importMode, parsedImport, songs, localSettings.keyPreference]);
   const importSummary = useMemo(() => analyzeImport(parsedImport.songs, songs), [parsedImport.songs, songs]);
   const pushSummary = useMemo(() => {
     const browserPermission = pushDiagnostic?.browserPermission || (typeof Notification !== "undefined" ? Notification.permission : "no_soportado");
@@ -192,15 +196,7 @@ export function Settings() {
   }, [pushCooldownUntil]);
 
   const themeRows = useMemo(() => {
-    const counts = new Map();
-    songs.forEach((song) => {
-      [song.mainTheme, ...(song.otherThemes || []), ...(song.tags || [])].forEach((theme) => {
-        const name = normalizeThemeName(theme);
-        if (!name) return;
-        const key = canonicalThemeKey(name);
-        counts.set(key, { name, count: (counts.get(key)?.count || 0) + 1 });
-      });
-    });
+    const counts = countSongThemes(songs);
 
     const configuredByKey = new Map(themes.map((theme) => [canonicalThemeKey(theme.name), theme]));
     const rows = collectSongThemes(songs, themes).map((name) => {
@@ -261,7 +257,7 @@ export function Settings() {
       .map(normalizeServiceTypeOption)
       .filter(Boolean);
     const categoryRows = localSettings.songCategoryOptions
-      .map((row) => ({ ...row, name: row.name.trim() }))
+      .map((row) => ({ ...row, name: row.name.trim() ? songCategory(row.name) : "" }))
       .filter((row) => row.name);
     const categoriesByKey = new Map();
     categoryRows.forEach(({ name }) => {
@@ -1347,12 +1343,13 @@ export function Settings() {
                 )}
               </div>
             </div>
+            {importMode === "update" && <p className="text-sm text-ink/70">Solo se actualizan los campos con datos. Las celdas vacías conservan el valor actual.</p>}
             {parsedImport.songs.length ? (
               <div className="max-h-72 overflow-auto rounded-2xl border border-ink/10 bg-white">
                 <div className="grid grid-cols-[1.3fr_1fr_100px_90px] gap-3 border-b border-ink/10 p-3 text-xs font-bold uppercase tracking-wide text-ink/45">
                   <span>Nombre</span><span>Tema</span><span>Tono</span><span>Capo</span>
                 </div>
-                {parsedImport.songs.slice(0, 10).map((song) => (
+                {importPreview.map((song) => (
                   <div key={song.importId} className="grid grid-cols-[1.3fr_1fr_100px_90px] gap-3 border-b border-ink/10 p-3 text-sm last:border-b-0">
                     <span className="font-semibold text-ink">{song.title}</span>
                     <span className="text-ink/60">{song.mainTheme || "--"}</span>

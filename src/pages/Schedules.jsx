@@ -1,3 +1,4 @@
+import { ServiceViews } from "../components/layout/ServiceViews";
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useRef } from "react";
@@ -497,6 +498,9 @@ function PlannedNewSongCard({ item, songs, canEdit, canDelete, onEdit, onMarkInt
 function MonthCalendar({ schedules, plannedNewSongs, selectedDate, onSelectDate }) {
   const [weekly,setWeekly] = useState(false);
   const [cursor, setCursor] = useState(() => new Date(`${selectedDate || todayString()}T00:00:00`));
+  useEffect(() => {
+    if (selectedDate) setCursor(new Date(selectedDate + "T00:00:00"));
+  }, [selectedDate]);
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const start = weekly ? new Date(cursor) : new Date(year,month,1);
@@ -730,13 +734,13 @@ export function Schedules() {
     deletePlannedNewSong
   } = useMusicData();
   const navigationStorageKey = `roca-eterna-schedule-view:${profile?.uid || profile?.role || "user"}`;
-  const savedNavigation = (() => {
+  const savedNavigation = useMemo(() => {
     try {
       return JSON.parse(sessionStorage.getItem(navigationStorageKey) || "null") || {};
     } catch {
       return {};
     }
-  })();
+  }, [navigationStorageKey]);
   const [editingSchedule, setEditingSchedule] = useState(null);
   const [newScheduleDraft, setNewScheduleDraft] = useState(null);
   const [plannedNewSongDraft, setPlannedNewSongDraft] = useState(null);
@@ -746,17 +750,19 @@ export function Schedules() {
   const [programPreviewTitle, setProgramPreviewTitle] = useState("Programa especial");
   const [tab, setTab] = useState(() => savedNavigation.tab || "calendar");
   const [selectedScheduleId, setSelectedScheduleId] = useState(() => searchParams.get("schedule") || savedNavigation.scheduleId || "");
-  const [activeScheduleWorkspaceTab, setActiveScheduleWorkspaceTab] = useState(() => searchParams.get("tab") === "asistente" ? "assistant" : savedNavigation.workspaceTab || "program");
+  const [activeScheduleWorkspaceTab, setActiveScheduleWorkspaceTab] = useState(() => searchParams.get("tab") === "asistente" ? "assistant" : searchParams.get("tab") === "programa" ? "program" : savedNavigation.workspaceTab || "program");
   const [selectedDate, setSelectedDate] = useState(() => {
     const requestedDate = searchParams.get("date");
     if (requestedDate) return requestedDate;
+    const requested = schedules.find(s => s.id === searchParams.get("schedule"));
+    if (requested?.date) return requested.date;
     if (savedNavigation.date) return savedNavigation.date;
     const today = todayString();
     return [...schedules].filter((schedule) => schedule.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]?.date || today;
   });
   const [query, setQuery] = useState("");
   const selectedSchedule = schedules.find((schedule) => schedule.id === selectedScheduleId) || null;
-  const nextAvailableSchedule = getCurrentOrNextSchedule(schedules);
+  const nextAvailableSchedule = useMemo(() => getCurrentOrNextSchedule(schedules), [schedules]);
   const selectedReview = useMemo(
     () => selectedSchedule ? reviewServiceSchedule(selectedSchedule, songs, schedules) : null,
     [schedules, selectedSchedule, songs]
@@ -765,6 +771,7 @@ export function Schedules() {
   useEffect(() => {
     const scheduleId = searchParams.get("schedule");
     const requestedTab = searchParams.get("tab");
+    if (requestedTab === "programa") setActiveScheduleWorkspaceTab("program");
     if (requestedTab === "asistente") setActiveScheduleWorkspaceTab("assistant");
     if (scheduleId) {
       const schedule = schedules.find((item) => item.id === scheduleId);
@@ -796,6 +803,7 @@ export function Schedules() {
     setSelectedDate(schedule.date || selectedDate);
     setActiveScheduleWorkspaceTab(workspaceTab);
     const next = new URLSearchParams(searchParams);
+    next.delete("date");
     next.set("schedule", schedule.id);
     if (workspaceTab === "assistant") next.set("tab", "asistente");
     else next.delete("tab");
@@ -970,9 +978,9 @@ export function Schedules() {
   const specialProgramExists = normalizeSpecialProgramItems(specialProgramSchedule?.specialProgram || []).length > 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      <ServiceViews schedule={selectedSchedule || (tab === "calendar" && visibleSchedules.length ? visibleSchedules.find(s => s.id === nextAvailableSchedule?.id) || visibleSchedules[0] : nextAvailableSchedule)} />
       <Card>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           {canEdit || isAdmin ? (
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {canEdit ? (
@@ -993,7 +1001,6 @@ export function Schedules() {
               ) : null}
             </div>
           ) : null}
-        </div>
         <div className="view-tabs mt-4" role="group" aria-label="Ver programaciones">
           {[
             ["calendar", "Calendario"],
@@ -1023,7 +1030,12 @@ export function Schedules() {
 
       {tab === "calendar" && !(activeScheduleWorkspaceTab === "assistant" && !selectedSchedule) ? (
         <div className="grid gap-5 xl:grid-cols-[1fr_420px]">
-          <MonthCalendar schedules={searchedSchedules} plannedNewSongs={searchedPlannedNewSongs} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
+          <MonthCalendar schedules={searchedSchedules} plannedNewSongs={searchedPlannedNewSongs} selectedDate={selectedDate} onSelectDate={date => {
+            setSelectedDate(date);
+            setSelectedScheduleId("");
+            setActiveScheduleWorkspaceTab("program");
+            setSearchParams({ date }, { replace: true });
+          }} />
           <Card>
             <div className="mb-4 flex items-center gap-2">
               <CalendarDays className="h-5 w-5 text-brass" />

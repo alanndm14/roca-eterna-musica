@@ -1,6 +1,26 @@
 export const REVIEW_STATUSES = ["pendiente", "en revisión", "completado"];
 export const SONG_FORMATS = ["texto", "imagen", "pdf", "otro"];
-export const SONG_CATEGORIES = ["normal", "navidad", "himno", "especial", "santa cena", "jóvenes", "otro"];
+export function songCategory(value) {
+  const name = String(value || "").trim();
+  return !name || name.toLowerCase() === "normal" ? "Normal" : name;
+}
+
+export function countSongThemes(songs) {
+  const counts = new Map();
+  for (const song of songs) {
+    const seen = new Set();
+    for (const theme of [song.mainTheme, ...(song.otherThemes || []), ...(song.tags || [])]) {
+      const name = normalizeThemeName(theme);
+      const key = canonicalThemeKey(name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      counts.set(key, { name, count: (counts.get(key)?.count || 0) + 1 });
+    }
+  }
+  return counts;
+}
+
+export const SONG_CATEGORIES = ["Normal", "navidad", "himno", "especial", "santa cena", "jóvenes", "otro"];
 
 export function getSongCategoryOptions(settings = {}, songs = [], current = "") {
   const savedOptions = Array.isArray(settings.songCategoryOptions)
@@ -11,7 +31,7 @@ export function getSongCategoryOptions(settings = {}, songs = [], current = "") 
     ...configured,
     ...(Array.isArray(songs) ? songs.map((song) => String(song?.category || "").trim()).filter(Boolean) : []),
     String(current || "").trim()
-  ].filter(Boolean))];
+  ].filter(Boolean).map(songCategory))];
 }
 
 const sharpNotes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -272,7 +292,7 @@ export function normalizeSong(song = {}, keyPreference = "sharps") {
     ...song,
     title: song.title || song.nombre || "",
     artistOrSource: song.artistOrSource || song.artist || song.fuente || "",
-    category: song.category || song.categoria || "normal",
+    category: songCategory(song.category || song.categoria),
     mainTheme,
     otherThemes,
     mainKey: song.mainKey || song.tonalidad || "",

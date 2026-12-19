@@ -38,7 +38,7 @@ import { downloadFullRepertoirePdf } from "../services/repertoirePdf";
 const blankSong = {
   title: "",
   artistOrSource: "",
-  category: "normal",
+  category: "Normal",
   mainTheme: "",
   otherThemes: [],
   mainKey: "",
@@ -286,7 +286,7 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
               <Input value={song.artistOrSource || ""} onChange={(event) => update("artistOrSource", event.target.value)} />
             </Field>
             <Field label="Categoría">
-              <Select value={song.category || "normal"} onChange={(event) => update("category", event.target.value)}>
+              <Select value={song.category || "Normal"} onChange={(event) => update("category", event.target.value)}>
                 {getSongCategoryOptions({ songCategoryOptions: categoryOptions }, [], song.category).map((category) => <option key={category}>{category}</option>)}
               </Select>
             </Field>
@@ -678,10 +678,11 @@ export function Songs() {
     }}>{favorites.has(id) ? "★" : "☆"}</button>;
   const [order, setOrder] = useState("default");
   const [compact, setCompact] = useState(false);
-  const filteredSongs = useMemo(
-    () =>
-      songs.filter((song) => {
-        if (onlyFav && !favorites.has(song.id)) return false;
+  const term = normalizeSearchText(filters.query);
+  const searching = Boolean(term);
+  const searchIndex = useMemo(() => {
+    if (!searching) return null;
+    return new Map(songs.map(song => {
         const searchText = isViewer
           ? [song.title, song.artistOrSource, song.mainTheme, ...(song.otherThemes || []), song.pdfSearchText, song.pdfOcrText, song.pdfText, song.lyricsText, ...(song.pdfSearchTokens || [])].join(" ")
           : [
@@ -697,7 +698,15 @@ export function Songs() {
               song.pdfSearchText, song.pdfOcrText, song.pdfText, song.lyricsText,
               ...(song.pdfSearchTokens || [])
             ].join(" ");
-        const matchesQuery = !filters.query || normalizeSearchText([searchText, ...(song.lyricsSections || []).map(s => s.text)].join(" ")).includes(normalizeSearchText(filters.query));
+      return [song, normalizeSearchText([searchText, ...(song.lyricsSections || []).map(s => s.text)].join(" "))];
+    }));
+  }, [songs, isViewer, searching]);
+  const filteredSongs = useMemo(
+    () =>
+      songs.filter((song) => {
+        if (onlyFav && !favorites.has(song.id)) return false;
+        const matchesQuery = !term || searchIndex.get(song).includes(term);
+        if (!matchesQuery) return false;
         const matchesCategory = !filters.category || song.category === filters.category;
         const matchesMainTheme = !filters.mainTheme || song.mainTheme === filters.mainTheme;
         const matchesOtherTheme = !filters.otherTheme || (song.otherThemes || []).includes(filters.otherTheme) || (song.tags || []).includes(filters.otherTheme);
@@ -747,7 +756,7 @@ export function Songs() {
           (order === "recent" ? -1 : 1) * (x?.lastDate || "").localeCompare(y?.lastDate || "");
         return diff || a.title.localeCompare(b.title, "es");
       }),
-    [filters, isViewer, realUsageBySong, songs, order, favorites, onlyFav]
+    [filters, term, searchIndex, isViewer, realUsageBySong, songs, order, favorites, onlyFav]
   );
 
   const exportRepertoire = () => {

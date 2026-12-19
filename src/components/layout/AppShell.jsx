@@ -22,7 +22,7 @@ import { consumeRouteScrollReset, getRouteScroll, requestRouteScrollReset, saveR
 const pageNames = {
   "/": "Inicio",
   "/repertorio": "Repertorio",
-  "/programacion": "Programación",
+  "/programacion": "Servicios",
   "/musicos": "Servicios",
   "/servicios": "Servicios",
   "/historial": "Historial",

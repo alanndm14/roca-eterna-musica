@@ -300,6 +300,16 @@ function RoleRoute({ roles, children }) {
   return roles.includes(profile?.role || "viewer") ? children : <Navigate to="/" replace />;
 }
 
+function ServiceWorkspace() {
+  const { pathname, search } = useLocation();
+  const params = new URLSearchParams(search);
+  if (pathname === "/musicos") {
+    params.set("view", "servicio");
+    return <Navigate to={"/programacion?" + params} replace />;
+  }
+  return params.get("view") === "servicio" ? <MusicianView /> : <Schedules />;
+}
+
 function ViewerExperienceRoute({ media = false, children }) {
   const { profile } = useAuth();
   const location = useLocation();
@@ -327,8 +337,8 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="repertorio" element={<Songs />} />
           <Route path="repertorio/:songId" element={<SongDetail />} />
-          <Route path="programacion" element={<ViewerExperienceRoute><Schedules /></ViewerExperienceRoute>} />
-          <Route path="musicos" element={<ViewerExperienceRoute><MusicianView /></ViewerExperienceRoute>} />
+          <Route path="programacion" element={<ViewerExperienceRoute><ServiceWorkspace /></ViewerExperienceRoute>} />
+          <Route path="musicos" element={<ViewerExperienceRoute><ServiceWorkspace /></ViewerExperienceRoute>} />
           <Route path="servicios" element={<ViewerExperienceRoute media><MusicianView mediaMode /></ViewerExperienceRoute>} />
           <Route path="inteligente" element={<RoleRoute roles={["admin", "editor"]}><Navigate to="/programacion?tab=asistente" replace /></RoleRoute>} />
           <Route path="historial" element={<RoleRoute roles={["admin", "editor"]}><History /></RoleRoute>} />

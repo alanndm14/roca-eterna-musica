@@ -1,7 +1,14 @@
-export const appVersion = "1.6.3";
-export const appBuildVersion = "1.0.45";
+export const appVersion = "1.6.4";
+export const appBuildVersion = "1.0.46";
 
 export const changelog = [
+  {
+    version: "1.6.4", date: "2026-12-19", title: "Programación y ensayo en Servicios",
+    added: [],
+    changed: ["Administradores y editores pueden pasar de Programar a Ver servicio con la misma selección", "La búsqueda reutiliza el texto del repertorio al escribir"],
+    fixed: ["Cada canto cuenta una vez por tema", "Se unificó la categoría Normal", "Al actualizar por CSV se conservan los campos vacíos o ausentes"],
+    pending: []
+  },
   {
     version: "1.6.3", date: "2026-12-14", title: "Un solo visor para el ensayo",
     added: [],

@@ -1306,18 +1306,20 @@ export function MusicDataProvider({ children }) {
   };
 
   const importSongs = async (incomingSongs, mode = "skip") => {
+    const { mergeImportedSong } = await import("../services/importSongs");
     const existingByTitle = new Map(songs.map((song) => [song.title.trim().toLowerCase(), song]));
     const results = { created: 0, updated: 0, skipped: 0 };
 
     for (const incoming of incomingSongs) {
-      const normalized = normalizeSong(incoming, settings.keyPreference);
+      const { _fields, _rowNumber, ...record } = incoming;
+      const normalized = normalizeSong(record, settings.keyPreference);
       const existing = existingByTitle.get(normalized.title.trim().toLowerCase());
       if (existing && mode === "skip") {
         results.skipped += 1;
         continue;
       }
       if (existing && mode === "update") {
-        await saveSong({ ...existing, ...normalized, id: existing.id });
+        await saveSong(mergeImportedSong(existing, incoming, settings.keyPreference));
         results.updated += 1;
       } else {
         await saveSong(normalized);
