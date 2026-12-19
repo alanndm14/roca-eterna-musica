@@ -1,7 +1,10 @@
-export const appVersion = "1.6.5";
-export const appBuildVersion = "1.0.47";
+export const appVersion = "1.7.0";
+export const appBuildVersion = "1.0.48";
 
 export const changelog = [
+  { version: "1.7.0", date: "2026-12-19", title: "Cantos para la predicación",
+    added: ["Sugerencias por tema, texto o pasajes seleccionados en Servicios → Programar", "Balance de temas y repeticiones mientras eliges los cantos"],
+    changed: ["Las sugerencias dan prioridad a cantos en descanso y temas pendientes"], fixed: [], pending: [] },
   { version: "1.6.5", date: "2026-12-19", title: "Contraste en Servicios", added: [], changed: [], fixed: ["Texto de Programar y Ver servicio en modo oscuro"], pending: [] },
   {
     version: "1.6.4", date: "2026-12-19", title: "Programación y ensayo en Servicios",
