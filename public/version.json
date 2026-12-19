@@ -1,12 +1,12 @@
 {
-  "version": "1.0.46",
-  "displayVersion": "1.6.4",
-  "buildVersion": "1.0.46",
-  "releaseId": "2026-12-19-servicios",
+  "version": "1.0.47",
+  "displayVersion": "1.6.5",
+  "buildVersion": "1.0.47",
+  "releaseId": "2026-12-19-contraste",
   "date": "2026-12-19",
   "critical": false,
   "silent": false,
   "changes": [
-    "Programación y ensayo en Servicios. Mejoras en búsquedas, temas e importación."
+    "Corrección de contraste en modo oscuro."
   ]
 }

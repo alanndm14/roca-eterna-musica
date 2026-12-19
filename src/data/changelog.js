@@ -1,7 +1,8 @@
-export const appVersion = "1.6.4";
-export const appBuildVersion = "1.0.46";
+export const appVersion = "1.6.5";
+export const appBuildVersion = "1.0.47";
 
 export const changelog = [
+  { version: "1.6.5", date: "2026-12-19", title: "Contraste en Servicios", added: [], changed: [], fixed: ["Texto de Programar y Ver servicio en modo oscuro"], pending: [] },
   {
     version: "1.6.4", date: "2026-12-19", title: "Programación y ensayo en Servicios",
     added: [],

@@ -12,9 +12,9 @@ export function ServiceViews({ schedule, live = false }) {
       const style = "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-bold ";
       const content = <><Icon size={17}/>{label}</>;
       return active
-        ? <span key={label} aria-current="page" className={style + "bg-ink text-white dark:bg-brass dark:text-ink"}>{content}</span>
+        ? <span key={label} aria-current="page" className={style + "bg-ink text-white dark:bg-[#d4b575] dark:!text-[#172c2c]"}>{content}</span>
         : <Link key={label} data-tour={service ? "service-view" : undefined} to={"/programacion?" + params}
-            onClick={() => window.scrollTo(0, 0)} className={style + "text-ink/75 hover:bg-brass/15"}>{content}</Link>;
+            onClick={() => window.scrollTo(0, 0)} className={style + "text-ink/75 hover:bg-brass/15 dark:!text-white dark:hover:bg-white/15"}>{content}</Link>;
     })}
   </nav>;
 }
