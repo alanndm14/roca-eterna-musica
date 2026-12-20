@@ -1,12 +1,12 @@
 {
-  "version": "1.0.49",
-  "displayVersion": "1.7.1",
-  "buildVersion": "1.0.49",
-  "releaseId": "2026-12-19-biblia",
+  "version": "1.0.50",
+  "displayVersion": "1.8.0",
+  "buildVersion": "1.0.50",
+  "releaseId": "2026-12-19-teologia",
   "date": "2026-12-19",
   "critical": false,
   "silent": false,
   "changes": [
-    "Sugerencias por pasaje en los 66 libros de la Biblia y coincidencias con las letras."
+    "Servicios ahora sugiere cantos según el sentido del pasaje y la letra. Abre «¿Por qué este canto?» para ver las razones."
   ]
 }
