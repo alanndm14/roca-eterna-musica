@@ -1,12 +1,12 @@
 {
-  "version": "1.0.51",
-  "displayVersion": "1.8.1",
-  "buildVersion": "1.0.51",
-  "releaseId": "2026-12-20-orden",
+  "version": "1.0.52",
+  "displayVersion": "1.9.0",
+  "buildVersion": "1.0.52",
+  "releaseId": "2026-12-20-atril",
   "date": "2026-12-20",
   "critical": false,
   "silent": false,
   "changes": [
-    "En Servicios, escribe la predicación y pulsa «Sugerir orden». Puedes cambiar cantos y revisar repeticiones antes de guardar."
+    "Ensayar ahora tiene modo atril, gestos y acceso sin conexión. Encuentra el PDF unido en Más opciones."
   ]
 }
