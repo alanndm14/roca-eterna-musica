@@ -1,12 +1,12 @@
 {
-  "version": "1.0.48",
-  "displayVersion": "1.7.0",
-  "buildVersion": "1.0.48",
-  "releaseId": "2026-12-19-programar",
+  "version": "1.0.49",
+  "displayVersion": "1.7.1",
+  "buildVersion": "1.0.49",
+  "releaseId": "2026-12-19-biblia",
   "date": "2026-12-19",
   "critical": false,
   "silent": false,
   "changes": [
-    "Sugerencias por predicación y balance de cantos en Servicios."
+    "Sugerencias por pasaje en los 66 libros de la Biblia y coincidencias con las letras."
   ]
 }
