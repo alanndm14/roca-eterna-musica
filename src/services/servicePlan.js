@@ -1,3 +1,4 @@
+import { indexLyrics, compareLyrics } from "./lyricMatch.js";
 import { normalizeSearchText as clean, canonicalThemeKey as key } from "./songUtils.js";
 import { getSongThemeKeys, isChristmasSong } from "./rotationStats.js";
 
@@ -56,7 +57,9 @@ const passages = [
   ["apocalipsis 22",6,21,"segunda venida"]
 ];
 const cues = [
-  ["gracia","gracia"],["perdona perdonado perdonados perdonar","perdón"],
+  ["gracia","gracia"],["misericordia compasion","misericordia"],["fiel fieles","fidelidad"],
+  ["alegrare gozare regocijare regocijaos","gozo"],["confiare refugio fortaleza","confianza"],
+  ["salvacion salvarme","salvación"],["cordero sangre","redención"],["eternidad vida-eterna","vida eterna"],["perdona perdonado perdonados perdonar","perdón"],
   ["resucito resucitado resucitar","resurrección"],["calvario crucificado madero","cruz"],
   ["salvo salvos salvar salvador","salvación"],["redimidos redimio rescato","redención"],
   ["confio confiar pastor","confianza"],["agradecer gracias","gratitud"],
@@ -87,8 +90,14 @@ export function sermonThemes(input, songs) {
   return matches;
 }
 
-export function servicePlan(songs, schedule, latest) {
-  const focus = sermonThemes(schedule.sermonFocus || "", songs);
+export function servicePlan(songs, schedule, latest, passage = null, index = indexLyrics(songs)) {
+  const input = passage ? [passage.topic,passage.text].filter(Boolean).join(" ") : schedule.sermonFocus || "";
+  const focus = new Map();
+  for (const part of passage?.parts || []) {
+    for (const [k,t] of sermonThemes(part.reference,[])) focus.set(k,t);
+  }
+  for (const [k,t] of sermonThemes(input,songs)) if (!focus.has(k)) focus.set(k,t);
+  const matches = compareLyrics(input,index);
   const byId = new Map(songs.map(s => [s.id,s]));
   const chosen = new Set(schedule.songs.map(s => s.songId));
   const counts = new Map(), covered = new Set();
@@ -105,22 +114,26 @@ export function servicePlan(songs, schedule, latest) {
       counts.set(k, {theme:song.mainTheme, count:(counts.get(k)?.count || 0)+1});
     }
     const hits = [...getSongThemeKeys(song || {})].filter(k => focus.has(k));
-    if (hits.length) aligned++;
+    if (hits.length || matches.has(entry.songId)) aligned++;
     hits.forEach(k => covered.add(k));
   }
   const allowChristmas = schedule.date?.slice(5,7) === "12" || focus.has("navidad");
   const suggestions = [];
-  if (focus.size) for (const song of songs) {
+  if (focus.size || matches.size) for (const song of songs) {
     if (chosen.has(song.id) || (!allowChristmas && isChristmasSong(song))) continue;
     const hits = [...getSongThemeKeys(song)].filter(k => focus.has(k));
-    if (focus.size && !hits.length) continue;
+    const match = matches.get(song.id);
+    if (!match && !hits.length) continue;
     const days = latest.get(song.id)?.days;
     const rotation = days == null ? 2 : days > 90 ? 3 : days > 30 ? 2 : days > 14 ? 1 : 0;
-    const score = rotation * 5 + Number(hits.some(k => !covered.has(k))) * 4 +
+    const score = Math.min(20,(match?.score || 0)*3) + Math.min(2,hits.length)*6 +
+      rotation * 2 + Number(hits.some(k => !covered.has(k))) * 3 +
       Number(focus.has(key(song.mainTheme))) * 2 + Number(!counts.has(key(song.mainTheme)));
-    suggestions.push({song, days, score, reason:hits.map(k => focus.get(k)).join(" · ")});
+    const reason = [match && "Letra · "+match.words.join(", "),
+      hits.length ? "Tema · "+hits.slice(0,2).map(k=>focus.get(k)).join(", ") : null].filter(Boolean).join(" · ");
+    suggestions.push({song, days, score, reason});
   }
   suggestions.sort((a,b) => b.score-a.score || (b.days ?? 0)-(a.days ?? 0) || a.song.title.localeCompare(b.song.title,"es"));
-  return {focus:[...focus.values()], gaps:[...focus].filter(([k]) => !covered.has(k)).map(([,t])=>t),
+  return {hasMatches:Boolean(focus.size || matches.size), focus:[...focus.values()], gaps:[...focus].filter(([k]) => !covered.has(k)).map(([,t])=>t),
     counts:[...counts.values()].sort((a,b)=>b.count-a.count), aligned, recent, intentional, missing, suggestions};
 }

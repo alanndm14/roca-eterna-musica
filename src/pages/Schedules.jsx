@@ -1,3 +1,6 @@
+import { parseReference, loadPassage } from "../services/bible";
+import { indexLyrics } from "../services/lyricMatch";
+import pdfWords from "../data/pdfWords.json";
 import { servicePlan } from "../services/servicePlan";
 import { ServiceViews } from "../components/layout/ServiceViews";
 ﻿import { useEffect, useMemo, useState } from "react";
@@ -114,8 +117,27 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const latest = useMemo(() => previousUses(schedules, schedule), [schedules, schedule.date, schedule.id]);
-  const plan = useMemo(() => servicePlan(songs, schedule, latest),
-    [songs, schedule.songs, schedule.sermonFocus, schedule.date, latest]);
+  const focusInput = schedule.sermonFocus?.trim() || "";
+  const reference = useMemo(() => parseReference(focusInput), [focusInput]);
+  const [loaded, setLoaded] = useState(null);
+  useEffect(() => {
+    if (!reference?.id) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await loadPassage(reference);
+        if (active) setLoaded({reference, result});
+      } catch {
+        if (active) setLoaded({reference, result:{error:"No se pudo cargar el libro. Revisa tu conexión o pega el texto."}});
+      }
+    }, 180);
+    return () => { active = false; clearTimeout(timer); };
+  }, [reference]);
+  const passage = reference?.error ? reference : !reference ? null :
+    loaded?.reference === reference ? loaded.result : {loading:true};
+  const lyricIndex = useMemo(() => indexLyrics(songs,pdfWords), [songs]);
+  const plan = useMemo(() => servicePlan(songs, schedule, latest, passage, lyricIndex),
+    [songs, schedule.songs, focusInput, schedule.date, latest, passage, lyricIndex]);
   const guided = Boolean(schedule.sermonFocus?.trim()) && !songSearch.trim();
   const baseline = useRef(JSON.stringify(initialSchedule));
   const conflict = initialSchedule.id && baseline.current !== JSON.stringify(schedules.find(s => s.id === initialSchedule.id));
@@ -131,8 +153,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   const selectedSongIds = new Set((schedule.songs || []).map((song) => song.songId).filter(Boolean));
   const songResults = useMemo(() => {
     const term = normalizeSearchText(songSearch);
-    if (guided && !plan.focus.length) return [];
-    if (guided && plan.focus.length) {
+    if (guided) {
       return plan.suggestions.filter(item => !resting || item.days == null || item.days > 30)
         .slice(0, 12).map(item => item.song);
     }
@@ -321,14 +342,19 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                 onChange={e => { update("sermonFocus", e.target.value); setSongSearch(""); }} />
             </Field>
             {schedule.sermonFocus?.trim() && <p className="text-sm text-ink dark:!text-white" aria-live="polite">
-              {!plan.focus.length ? "Sin tema reconocido. Añade un tema o pega un fragmento del pasaje." :
-                guided ? "Sugerencias por " + plan.focus.join(" · ") : "Buscando en todo el repertorio. Borra la búsqueda para volver a las sugerencias."}
+              {!guided ? "Buscando en todo el repertorio. Borra la búsqueda para volver a las sugerencias." :
+                passage?.error || (passage?.loading ? "Consultando pasaje…" :
+                [passage?.label, plan.focus.slice(0,4).join(" · "),
+                  !plan.hasMatches ? "Sin coincidencias claras. Añade un tema o busca por título." :
+                  !plan.focus.length && "Coincidencias por letra"].filter(Boolean).join(" · "))}
+
             </p>}
           </div>
           <Input aria-label="Buscar canto" onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} value={songSearch} onChange={(event) => setSongSearch(event.target.value)} placeholder="Nombre, tema, tono o categoría" />
-          {guided && plan.focus.length > 0 && <details className="mt-2 text-xs text-ink dark:!text-white">
+          {guided && !passage?.error && <details className="mt-2 text-xs text-ink dark:!text-white">
             <summary className="cursor-pointer font-semibold">Cómo se eligen</summary>
-            <p className="mt-1">Una guía local relaciona algunos pasajes y palabras con temas. Se priorizan los cantos que coinciden, llevan más tiempo en descanso y cubren temas pendientes. Los días se calculan hasta el servicio. Puedes buscar cualquier canto.</p>
+            <p className="mt-1">Se comparan palabras y temas de los 66 libros (Reina-Valera 1909) con el repertorio. Hay texto disponible en {lyricIndex.lyrics.size} de {songs.length} cantos. Los demás participan por tema. Pesan más las palabras distintivas, los temas pendientes y el tiempo sin cantar. Revisa el sentido de la letra antes de elegir.</p>
+            {passage?.text && <p className="mt-2 max-h-32 overflow-auto">{passage.text}</p>}
           </details>}
           <div className="mt-3 max-h-52 overflow-auto lg:max-h-[max(10rem,calc(100dvh-31rem))] rounded-2xl border border-ink/10 bg-stonewash">
             {songResults.map((song) => {
@@ -346,7 +372,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                 >
                   <span>
                     <span className="block font-semibold text-ink">{song.title}</span>
-                    {guided && plan.focus.length > 0 && <span className="block text-xs font-semibold text-ink dark:!text-white">{plan.suggestions.find(item => item.song.id === song.id)?.reason}</span>}
+                    {guided && plan.hasMatches && <span className="block text-xs font-semibold text-ink dark:!text-white">{plan.suggestions.find(item => item.song.id === song.id)?.reason}</span>}
                     {schedule.date && <span className={"block text-xs font-bold " + rotationLabel(latest.get(song.id))[1]}>{latest.get(song.id)?.days > 90 ? "En descanso · " : ""}{rotationLabel(latest.get(song.id))[0]}</span>}
                     <span className="text-xs text-ink/55">{song.mainTheme || "Sin tema"} · {capoText}</span>
                     {getOutstandingSongFollowUps(song.id, schedules, schedule).length ? <span className="mt-1 block text-xs font-bold text-amber-700 dark:text-amber-300">Tiene un pendiente del uso anterior</span> : null}
@@ -355,7 +381,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                 </button>
               );
             })}
-            {!songResults.length && !(guided && !plan.focus.length) ? <p className="p-3 text-sm text-ink/70 dark:!text-white">{guided && plan.focus.length ? "Sin más coincidencias. Prueba otro tema o busca por título." : "No se encontraron cantos."}</p> : null}
+            {!songResults.length && (!guided || plan.hasMatches) ? <p className="p-3 text-sm text-ink/70 dark:!text-white">{guided ? "Sin más coincidencias. Prueba otro tema o busca por título." : "No se encontraron cantos."}</p> : null}
           </div>
 
         </section>
@@ -364,7 +390,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
           {schedule.songs.length > 0 && <div aria-label="Balance del servicio" role="region" aria-live="polite" className="my-3 space-y-2 rounded-xl bg-ink/5 p-3 text-sm text-ink dark:bg-white/10">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <strong>Balance</strong>
-              {plan.focus.length > 0 && <span>{plan.aligned} de {schedule.songs.length} con temas de la predicación</span>}
+              {plan.hasMatches && <span>{plan.aligned} de {schedule.songs.length} coinciden por letra o tema</span>}
               <span>{plan.recent} en los últimos 30 días{plan.intentional ? " · " + plan.intentional + " con motivo" : ""}</span>
             </div>
             <div className="flex flex-wrap gap-1" aria-label="Temas principales">
