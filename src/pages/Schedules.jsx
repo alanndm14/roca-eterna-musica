@@ -866,6 +866,17 @@ export function Schedules() {
     if (scheduleId) {
       const schedule = schedules.find((item) => item.id === scheduleId);
       if (!schedule?.date) return;
+      const action=searchParams.get("action");
+      if (canEdit && (action==="edit" || action==="duplicate")) {
+        if (action==="edit") setEditingSchedule(schedule);
+        else {
+          const {id,createdAt,updatedAt,createdBy,updatedBy,...copy}=schedule;
+          setNewScheduleDraft({...copy,date:""});
+        }
+        const params=new URLSearchParams(searchParams);
+        params.delete("action");
+        setSearchParams(params,{replace:true});
+      }
       setSelectedScheduleId(schedule.id);
       setSelectedDate(schedule.date);
       setTab("calendar");

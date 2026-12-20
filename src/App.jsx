@@ -1,5 +1,6 @@
+import { useServiceShelf } from "./hooks/useServiceShelf";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { AppShell } from "./components/layout/AppShell";
@@ -69,6 +70,7 @@ function DataReady({ children }) {
   const [guideChecked, setGuideChecked] = useState(false);
   const [updateCheck, setUpdateCheck] = useState({ checked: false, update: null });
   useUserActivityTracking(profile);
+  useServiceShelf(profile);
   const dataProgress = initialLoad?.ready ? 1 : Math.max(0, Math.min(1, Number(initialLoad?.progress || 0)));
   const routeProgress = startupLoad.complete ? 1 : Math.max(0, Math.min(1, Number(startupLoad.progress || 0)));
   const startupProgress = Math.round(((dataProgress * 0.72) + (routeProgress * 0.28)) * 100);
@@ -319,9 +321,15 @@ function ViewerExperienceRoute({ media = false, children }) {
   return children;
 }
 
+const OfflineServices=lazy(()=>import("./components/practice/OfflineServices").then(m=>({default:m.OfflineServices})));
+function NetworkGate({children}) {
+  const {offlineUid,user}=useAuth();
+  return offlineUid && user?.uid===offlineUid ? <Suspense fallback={<SilentStartupFrame/>}><OfflineServices uid={offlineUid}/></Suspense> : children;
+}
 export default function App() {
   return (
     <AuthProvider>
+      <NetworkGate>
       <Routes>
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
@@ -349,6 +357,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    </NetworkGate>
     </AuthProvider>
   );
 }

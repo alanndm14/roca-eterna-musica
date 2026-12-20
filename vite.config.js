@@ -18,7 +18,7 @@ export default defineConfig({
       filename: "sw.js",
       registerType: "autoUpdate",
       injectManifest: {
-        globPatterns: ["**/*.{js,css,html,png,webmanifest,ico}"],
+        globPatterns: ["**/*.{js,mjs,css,html,png,webmanifest,ico}"],
         globIgnores: [
           "**/icons/logo modo claro.png",
           "**/icons/logo modo oscuro.png",

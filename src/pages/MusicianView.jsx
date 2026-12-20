@@ -1,3 +1,5 @@
+import { Availability } from "../components/practice/OfflineServices";
+import { ServiceActions } from "../components/practice/ServiceActions";
 import { ServiceViews } from "../components/layout/ServiceViews";
 ﻿import { Rehearsal } from "../components/practice/Rehearsal";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -306,6 +308,7 @@ export function MusicianView({ mediaMode = false }) {
     () => buildServiceSongs(selectedSchedule, songs, settings.keyPreference || "sharps"),
     [selectedSchedule, songs, settings.keyPreference]
   );
+  const pdfSignature=JSON.stringify(serviceSongs.map(s=>[s.songId,s.localPdfPath,s.pdfVersion]));
   const downloadServiceSheet = async () => {
     setPrintingSheet(true);
     setSheetError("");
@@ -352,9 +355,11 @@ export function MusicianView({ mediaMode = false }) {
       setTemporaryMergedPdfUrl("");
       return undefined;
     }
+    setTemporaryMergedPdf(null);
     getTemporaryServicePdf(selectedSchedule.id)
       .then((record) => {
         if (cancelled) return;
+        if (record?.signature!==pdfSignature) return;
         setTemporaryMergedPdf(record);
         setTemporaryMergedPdfUrl((current) => {
           if (current) URL.revokeObjectURL(current);
@@ -367,7 +372,7 @@ export function MusicianView({ mediaMode = false }) {
     return () => {
       cancelled = true;
     };
-  }, [selectedSchedule?.id]);
+  }, [selectedSchedule?.id,pdfSignature]);
 
   useEffect(() => () => {
     if (temporaryMergedPdfUrl) URL.revokeObjectURL(temporaryMergedPdfUrl);
@@ -436,6 +441,7 @@ export function MusicianView({ mediaMode = false }) {
     if (!selectedSchedule?.id || !result?.blob) return null;
     const record = await saveTemporaryServicePdf({
       scheduleId: selectedSchedule.id,
+      signature:pdfSignature,
       serviceTitle: getServiceDisplayLabel(selectedSchedule),
       serviceDate: selectedSchedule.date || "",
       generatedAt: new Date().toISOString(),
@@ -456,7 +462,7 @@ export function MusicianView({ mediaMode = false }) {
     setIsMergingServiceLocal(true);
     try {
       const result = await mergeServiceLocalPdfs(selectedSchedule, songs, settings.keyPreference || "sharps");
-      if (result.blob) await storeMergedServicePdf(result);
+      if (result.blob) await storeMergedServicePdf(result).catch(()=>null);
       if (result.omitted.length) {
         setMergeResult(result);
       } else if (result.blob) {
@@ -464,6 +470,8 @@ export function MusicianView({ mediaMode = false }) {
       } else {
         setMergeResult(result);
       }
+    } catch {
+      alert("No se pudo generar el PDF unido. Prueba con las partituras individuales.");
     } finally {
       setIsMergingServiceLocal(false);
     }
@@ -573,29 +581,48 @@ export function MusicianView({ mediaMode = false }) {
       {!mediaMode && !focusMode && <ServiceViews live schedule={selectedSchedule} />}
       {selectedSchedule ? (
       <div ref={selectedServiceRef}>
-      <Card className="bg-ink bg-gradient-to-r from-[#163638] to-[#245653] text-white">
+      <Card className="service-hero bg-ink bg-gradient-to-r from-[#163638] to-[#245653] text-white">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0">
             <h2 className="text-2xl font-bold">{getServiceDisplayLabel(selectedSchedule)}</h2>
-            <p className="mt-2 text-white/60">
+            <p className="mt-2 text-sm text-white/90">
               {formatDate(selectedSchedule?.date)} · {selectedSchedule?.time || "Sin hora"} · {selectedSchedule?.leader || "Líder de adoración pendiente"}
             </p>
+            <Availability key={selectedSchedule.id} uid={profile?.uid} schedule={selectedSchedule} songs={serviceSongs}
+              label={getServiceDisplayLabel(selectedSchedule)} showKey={showMusicalKey} storageKey={selectionStorageKey+":practice:"+selectedSchedule.id}/>
           </div>
           <div className="flex flex-wrap gap-2">
             <Rehearsal ref={rehearsal} key={selectionStorageKey + selectedSchedule.id} storageKey={selectionStorageKey + ":practice:" + selectedSchedule.id}
               songs={serviceSongs} showKey={showMusicalKey} />
-            <Listen songs={serviceSongs} />
+            <ServiceActions key={selectedSchedule.id} schedule={selectedSchedule} songs={serviceSongs} label={selectorLabel(selectedSchedule)}>
+              <Button isLoading={isMergingServiceLocal} onClick={temporaryMergedPdf && !temporaryMergedPdf.omitted?.length ? downloadTemporaryMergedPdf : mergeServiceFromPublicPdfs} data-tour="service-local-merge">
+                <Download size={17}/>Descargar PDF unido
+              </Button>
+              {canEdit && <Button variant="secondary" onClick={downloadServiceSheet} isLoading={printingSheet}><FileText size={16}/>Descargar hoja del servicio</Button>}
+              {sheetError && <p role="alert" className="text-sm text-red-700">{sheetError}</p>}
+              <details className="space-y-2">
+                <summary className="cursor-pointer p-2 text-sm font-semibold text-ink dark:!text-white">Otras opciones de PDF</summary>
+                {temporaryMergedPdf && <>
+                  {!!temporaryMergedPdf.omitted?.length && <p>PDF parcial · Faltan {temporaryMergedPdf.omitted.length} cantos.</p>}
+                  <Button variant="secondary" onClick={openTemporaryMergedPdf}>Abrir PDF unido</Button>
+                  <Button variant="secondary" isLoading={isMergingServiceLocal} onClick={mergeServiceFromPublicPdfs}>Volver a generar PDF</Button>
+                  <Button variant="danger" onClick={deleteTemporaryMergedPdf}>Borrar temporal</Button>
+                </>}
+                <Button variant="subtle" onClick={()=>setShowLocalMerge(true)}>Usar archivos propios</Button>
+              </details>
+              <Listen songs={serviceSongs} />
             {focusMode ? (
-              <Button variant="light" onClick={exitFocusMode}>
+              <Button data-dismiss="" variant="secondary" onClick={exitFocusMode}>
                 <Minimize2 className="h-4 w-4" />
                 Salir
               </Button>
             ) : (
-              <Button variant="light" onClick={enterFocusMode}>
+              <Button data-dismiss="" variant="secondary" onClick={enterFocusMode}>
                 <Maximize2 className="h-4 w-4" />
-                Pantalla completa
+                Ampliar lista de cantos
               </Button>
             )}
+          </ServiceActions>
           </div>        </div>
       </Card>
       </div>
@@ -664,40 +691,7 @@ export function MusicianView({ mediaMode = false }) {
             <ServiceReviewPanel review={serviceReview} compact />
           </details>
         )}
-        <details className="mt-2 border-t border-ink/10 pt-3 dark:border-white/10">
-          <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Descargas · {serviceSongs.filter(s => s.pdfUrl).length}/{serviceSongs.length} PDF</summary>
-          {canEdit && <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={downloadServiceSheet} isLoading={printingSheet}><FileText size={16}/>Descargar hoja del servicio</Button>
-            <span className="text-sm text-ink/65">Orden, tonos, notas y enlaces</span>
-            {sheetError && <p role="alert" className="text-sm text-red-700">{sheetError}</p>}
-          </div>}
-        <div className="mt-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
 
-              {temporaryMergedPdf?.omitted?.length ? (
-                <p className="mt-2 text-xs font-semibold text-brass">Se generó parcial: {temporaryMergedPdf.omitted.length} canto(s) no se pudieron incluir.</p>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {temporaryMergedPdf ? (
-                <>
-                  <Button variant="secondary" onClick={openTemporaryMergedPdf}>Abrir PDF unido</Button>
-                  <Button variant="secondary" onClick={downloadTemporaryMergedPdf}>Descargar</Button>
-                  <Button isLoading={isMergingServiceLocal} onClick={mergeServiceFromPublicPdfs}>Regenerar</Button>
-                  <Button variant="danger" onClick={deleteTemporaryMergedPdf}>Borrar temporal</Button>
-                </>
-              ) : (
-                <>
-                  <Button isLoading={isMergingServiceLocal} onClick={mergeServiceFromPublicPdfs} data-tour="service-local-merge">Generar PDF unido</Button>
-
-                  <Button variant="subtle" onClick={() => setShowLocalMerge(true)}>Usar archivos propios</Button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-        </details>
         {selectedIsSpecial ? (
           <div className="mt-4 rounded-3xl border border-brass/25 bg-brass/10 p-4">
             <div className="flex items-center gap-2">

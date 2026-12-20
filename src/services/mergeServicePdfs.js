@@ -1,7 +1,7 @@
 import { PDFDocument } from "pdf-lib";
 import { buildServiceSongs, getServiceFileName } from "./serviceSheetPdf";
 import { resolvePublicPdfPath, resolveSongLocalPdfUrl } from "./songUtils";
-import { fetchValidPdfArrayBuffer } from "./publicPdfTools";
+import { scoreBlob } from "./rehearsalCache";
 
 const FLATTEN_RENDER_SCALE = 2;
 
@@ -154,10 +154,10 @@ export async function mergeServiceLocalPdfs(schedule, songs, keyPreference = "sh
 
     try {
       const versionedPdfUrl = resolvePublicPdfPath(localPdfPath, pdfVersion);
-      const { buffer: bytes, diagnosis } = await fetchValidPdfArrayBuffer(versionedPdfUrl);
+      const bytes = await (await scoreBlob(versionedPdfUrl)).arrayBuffer();
       await PDFDocument.load(bytes, { ignoreEncryption: true });
       buffers.push(bytes);
-      included.push({ title: serviceSong.title, source: localPdfPath, resolvedUrl: diagnosis.finalUrl });
+      included.push({ title: serviceSong.title, source: localPdfPath, resolvedUrl: versionedPdfUrl });
     } catch (error) {
       omitted.push({
         title: serviceSong.title,

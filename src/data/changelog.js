@@ -1,7 +1,10 @@
-export const appVersion = "1.8.1";
-export const appBuildVersion = "1.0.51";
+export const appVersion = "1.9.0";
+export const appBuildVersion = "1.0.52";
 
 export const changelog = [
+  { version: "1.9.0", date: "2026-12-20", title: "Modo atril",
+    added: ["Desliza para cambiar de canto, amplía con dos dedos y toca la partitura para ocultar los controles", "Acceso sin conexión a los últimos 12 servicios consultados y sus PDF disponibles", "Ensayar recuerda el último canto e intenta mantener la pantalla encendida"],
+    changed: ["Compartir desde el servicio y descargar el PDF unido en Más opciones"], fixed: [], pending: [] },
   { version: "1.8.1", date: "2026-12-20", title: "Programación más sencilla",
     added: ["Sugerir o completar el orden de cantos según la predicación", "Cambiar cualquier canto por otro relacionado sin perder su lugar"],
     changed: ["Avisos de repetición en los siete días anteriores y posteriores al servicio"], fixed: [], pending: [] },

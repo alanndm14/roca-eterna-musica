@@ -78,7 +78,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    const activeCaches = new Set([CACHE_NAME, COVER_CACHE_NAME, cacheNames.precache, cacheNames.runtime]);
+    const activeCaches = new Set(["roca-eterna-musica-scores-v1", CACHE_NAME, COVER_CACHE_NAME, cacheNames.precache, cacheNames.runtime]);
     await Promise.all(keys.map(async (key) => {
       const belongsToApp = key.startsWith("roca-eterna-musica") || key.startsWith("workbox-precache");
       if (belongsToApp && !activeCaches.has(key)) {

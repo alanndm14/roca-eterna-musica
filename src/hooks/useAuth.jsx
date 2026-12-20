@@ -1,3 +1,4 @@
+import { forgetShelf } from "../services/rehearsalCache";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   onAuthStateChanged,
@@ -33,6 +34,7 @@ const demoProfile = {
 const getDisplayName = (profile) => profile?.preferredDisplayName || profile?.displayName || profile?.email || "";
 
 export function AuthProvider({ children }) {
+  const [offlineUid,setOfflineUid]=useState(null);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(isFirebaseConfigured);
@@ -46,6 +48,7 @@ export function AuthProvider({ children }) {
     }
 
     return onAuthStateChanged(auth, async (firebaseUser) => {
+      setOfflineUid(null);
       setLoading(true);
       setError("");
       setUnauthorized(false);
@@ -59,6 +62,11 @@ export function AuthProvider({ children }) {
 
       setUser(firebaseUser);
       const uid = firebaseUser.uid;
+      if (!navigator.onLine) {
+        setOfflineUid(uid);
+        setLoading(false);
+        return;
+      }
       const email = firebaseUser.email?.toLowerCase();
       const userRef = doc(db, "users", uid);
       const authorizedEmailRef = doc(db, "authorizedEmails", email);
@@ -88,6 +96,7 @@ export function AuthProvider({ children }) {
             setUnauthorized(false);
           } else {
             setProfile(null);
+            forgetShelf(uid);
             setUnauthorized(true);
           }
         } else if (isInitialAdminEmail(email)) {
@@ -137,10 +146,15 @@ export function AuthProvider({ children }) {
             setUnauthorized(false);
           } else {
             setProfile(null);
+            forgetShelf(uid);
             setUnauthorized(true);
           }
         }
       } catch (authError) {
+        if (!navigator.onLine || authError.code==="unavailable") {
+          setOfflineUid(uid);
+          return;
+        }
         setError("No se pudo validar el acceso. Revisa las reglas de Firestore y la lista inicial de admins.");
         setProfile(null);
         setUnauthorized(true);
@@ -187,6 +201,8 @@ export function AuthProvider({ children }) {
   };
 
   const signOut = async () => {
+    forgetShelf(user?.uid);
+    setOfflineUid(null);
     sessionStorage.removeItem("roca-eterna-welcome-shown");
     window.dispatchEvent(new Event("roca-eterna-force-disconnect"));
     await new Promise((resolve) => window.setTimeout(resolve, 300));
@@ -271,6 +287,7 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       user,
+      offlineUid,
       profile,
       loading,
       unauthorized,
@@ -285,7 +302,7 @@ export function AuthProvider({ children }) {
       completeOnboarding,
       saveUserPreferences
     }),
-    [user, profile, loading, unauthorized, error, permissions]
+    [user, profile, offlineUid, loading, unauthorized, error, permissions]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
