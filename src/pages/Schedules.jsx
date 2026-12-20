@@ -1,3 +1,5 @@
+import { OrderPreview, SongAlternatives } from "./OrderPreview";
+import { proximityLabel, songEntry, proposeOrder, typicalLength } from "../services/orderProposal";
 import { doctrines } from "../data/theology";
 import { parseReference, loadPassage } from "../services/bible";
 import { indexLyrics } from "../services/lyricMatch";
@@ -7,8 +9,8 @@ import { ServiceViews } from "../components/layout/ServiceViews";
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useRef } from "react";
-import { previousUses, rotationLabel } from "../services/planning";
-import { getSongThemeKeys, isChristmasSong } from "../services/rotationStats";
+import { nearbyUses, previousUses, rotationLabel } from "../services/planning";
+import { isChristmasSong } from "../services/rotationStats";
 import { pdf } from "@react-pdf/renderer";
 import { ArrowDown, ArrowUp, CalendarDays, CheckCircle2, ClipboardCheck, Copy, Download, Edit3, Eye, FileText, Music2, Plus, Printer, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/Button";
@@ -117,6 +119,8 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   const [resting, setResting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [preview,setPreview] = useState(false);
+  const nearby = useMemo(()=>nearbyUses(schedules,schedule),[schedules,schedule.date,schedule.id]);
   const latest = useMemo(() => previousUses(schedules, schedule), [schedules, schedule.date, schedule.id]);
   const focusInput = schedule.sermonFocus?.trim() || "";
   const reference = useMemo(() => parseReference(focusInput), [focusInput]);
@@ -179,16 +183,18 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   }, [songSearch, songs, resting, latest, schedule.songs, schedule.date, guided, plan]);
 
   const update = (field, value) => {
-    if (field === "songs") setUndo(schedule.songs);
+    if (field === "songs") { setUndo(schedule.songs); setPreview(false); }
     setSchedule(current => ({ ...current, [field]: value }));
   };
-  const optionsFor = entry => {
-    const original = songs.find(s => s.id === entry.songId);
-    if (!original) return [];
-    const keys = getSongThemeKeys(original);
-    return songs.filter(s => !selectedSongIds.has(s.id) && (latest.get(s.id)?.days ?? Infinity) > 30 &&
-      (isChristmasSong(original) || !isChristmasSong(s)) && [...getSongThemeKeys(s)].some(k => keys.has(k)))
-      .sort((a,b) => (latest.get(b.id)?.days ?? Infinity) - (latest.get(a.id)?.days ?? Infinity)).slice(0,3);
+  const [requested,setRequested] = useState(null);
+  const total = Math.max(schedule.songs.length+1, requested ?? typicalLength(schedule.serviceType));
+  const canPropose = guided && plan.suggestions.length>0;
+  const reviewing = canPropose && preview;
+  const proposed = reviewing ? proposeOrder(plan,songs,schedule.songs,total,nearby,resting) : [];
+  const applyProposal = items => {
+    update("songs",[...schedule.songs,...items.map(({song})=>songEntry(song))]);
+    setPreview(false);
+    requestAnimationFrame(()=>jumpTo("order"));
   };
 
   const updateLeader = (value) => {
@@ -202,6 +208,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   };
 
   const updateService = (serviceType) => {
+    setPreview(false);
     const nextService = getService(serviceType);
     const special = Boolean(nextService.special || nextService.value === "especial");
     setSchedule((current) => ({
@@ -218,16 +225,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
     const song = songs.find((item) => item.id === songId);
     if (!song) return;
     if ((schedule.songs || []).some((item) => item.songId === song.id)) return;
-    update("songs", [
-      ...(schedule.songs || []),
-      {
-        songId: song.id,
-        titleSnapshot: song.title,
-        keySnapshot: song.keyWithCapo || song.mainKey,
-        pdfUrl: song.pdfPreviewUrl || song.pdfUrl || song.drivePdfUrl || song.chordsUrl || "",
-        notes: song.internalNotes || ""
-      }
-    ]);
+    update("songs", [...schedule.songs,songEntry(song)]);
     setSongSearch("");
   };
 
@@ -252,7 +250,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
     const nextService = getService(schedule.serviceType);
     const special = Boolean(nextService.special || nextService.value === "especial");
     const label = special ? schedule.serviceLabel || "Servicio especial" : nextService.label;
-    if (saving || conflict || draft) return;
+    if (saving || conflict || draft || reviewing) return;
     setSaving(true);
     try {
       await onSubmit({ ...schedule, serviceLabel: label, type: label, time: special ? schedule.time : nextService.time });
@@ -267,7 +265,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
     <form onSubmit={submit} className="schedule-editor flex max-h-[calc(100dvh-8rem)] flex-col overflow-hidden sm:max-h-[calc(100dvh-10rem)]">
       <div role="group" aria-label="Ir a sección" className="mb-2 grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-ink/5 p-1 dark:bg-white/5">
         {[["service","Servicio"],["search","Buscar"],["order","Orden · " + schedule.songs.length]].map(([id,label]) =>
-          <button key={id} type="button" className="min-h-10 rounded-lg text-sm font-semibold text-ink hover:bg-white focus-visible:bg-white dark:hover:bg-white/10 dark:focus-visible:bg-white/10" onClick={() => jumpTo(id)}>{label}</button>
+          <button key={id} type="button" className="min-h-10 rounded-lg text-sm font-semibold text-ink hover:bg-white focus-visible:bg-white dark:hover:bg-white/10 dark:focus-visible:bg-white/10" onClick={() => { if (id!=="search") setPreview(false); jumpTo(id); }}>{label}</button>
         )}
       </div>
       <div ref={editorBody} className="schedule-editor-body min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
@@ -340,7 +338,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
             <Field label="Predicación (opcional)">
               <Input maxLength={600} value={schedule.sermonFocus || ""} placeholder="Efesios 2:8-9, tema o texto"
                 onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}
-                onChange={e => { update("sermonFocus", e.target.value); setSongSearch(""); }} />
+                onChange={e => { setPreview(false); update("sermonFocus", e.target.value); setSongSearch(""); }} />
             </Field>
             {schedule.sermonFocus?.trim() && <p className="text-sm text-ink dark:!text-white" aria-live="polite">
               {!guided ? "Buscando en todo el repertorio. Borra la búsqueda para volver a las sugerencias." :
@@ -351,6 +349,11 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
 
             </p>}
           </div>
+          {reviewing ? <OrderPreview items={proposed} count={schedule.songs.length} total={total}
+            setRequested={setRequested} nearby={nearby} close={()=>setPreview(false)} /> : <>
+          {canPropose && <Button className="mb-2 w-full" onClick={()=>{setRequested(null);setPreview(true);requestAnimationFrame(()=>jumpTo("search"));}}>
+            <Sparkles size={16}/>{schedule.songs.length ? "Completar orden" : "Sugerir orden"}
+          </Button>}
           <Input aria-label="Buscar canto" onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} value={songSearch} onChange={(event) => setSongSearch(event.target.value)} placeholder="Nombre, tema, tono o categoría" />
           {guided && !passage?.error && <details className="mt-2 text-xs text-ink dark:!text-white">
             <summary className="cursor-pointer font-semibold">Cómo se eligen</summary>
@@ -378,7 +381,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                   <span>
                     <span className="block font-semibold text-ink">{song.title}</span>
                     {guided && plan.hasMatches && <span className="block text-xs font-semibold text-ink dark:!text-white">{suggestion?.reason}</span>}
-                    {schedule.date && <span className={"block text-xs font-bold " + rotationLabel(latest.get(song.id))[1]}>{latest.get(song.id)?.days > 90 ? "En descanso · " : ""}{rotationLabel(latest.get(song.id))[0]}</span>}
+                    {schedule.date && <span className={"block text-xs font-bold " + (nearby.has(song.id) ? "text-red-700 dark:text-red-300" : rotationLabel(latest.get(song.id))[1])}>{!nearby.has(song.id) && latest.get(song.id)?.days > 90 ? "En descanso · " : ""}{proximityLabel(nearby.get(song.id)) || rotationLabel(latest.get(song.id))[0]}</span>}
                     <span className="text-xs text-ink/55">{song.mainTheme || "Sin tema"} · {capoText}</span>
                     {getOutstandingSongFollowUps(song.id, schedules, schedule).length ? <span className="mt-1 block text-xs font-bold text-amber-700 dark:text-amber-300">Tiene un pendiente del uso anterior</span> : null}
                   </span>
@@ -402,7 +405,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
             })}
             {!songResults.length && (!guided || plan.hasMatches) ? <p className="p-3 text-sm text-ink/70 dark:!text-white">{guided ? "Sin más coincidencias. Prueba otro tema o busca por título." : "No se encontraron cantos."}</p> : null}
           </div>
-
+          </>}
         </section>
         <section data-step="order" tabIndex={-1} className="min-w-0 rounded-2xl border border-ink/10 bg-white p-3">
           <h3 className="font-bold text-ink" aria-live="polite">Orden de cantos · {schedule.songs.length}</h3>
@@ -441,18 +444,18 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                 </div>
                 <Input aria-label={"Título del canto " + (index+1)} className="font-semibold" value={song.titleSnapshot} onChange={event => updateSong(index,"titleSnapshot",event.target.value)} />
                 <Textarea className="!min-h-11 resize-y" rows={song.notes?.length > 44 ? 2 : 1} aria-label={"Notas del canto " + (index+1)} value={song.notes || ""} onChange={event => updateSong(index,"notes",event.target.value)} placeholder="Notas del canto" />
-                {latest.get(song.songId)?.days <= 30 && <div className="col-span-full space-y-2">
-                  <p className={"text-sm font-bold " + rotationLabel(latest.get(song.songId))[1]}>{rotationLabel(latest.get(song.songId))[0]} · {latest.get(song.songId).date}</p>
+                {(nearby.has(song.songId) || latest.get(song.songId)?.days <= 30) && <div className="col-span-full space-y-2">
+                  {nearby.has(song.songId) ?
+                    <p className="text-sm font-bold text-red-700 dark:text-red-300">Repetición · {proximityLabel(nearby.get(song.songId))}</p> :
+                    <p className={"text-sm font-bold " + rotationLabel(latest.get(song.songId))[1]}>{rotationLabel(latest.get(song.songId))[0]} · {latest.get(song.songId).date}</p>}
                   <Select aria-label={"Motivo de repetición de " + song.titleSnapshot} value={song.repeatReason || ""} onChange={e => updateSong(index,"repeatReason",e.target.value)}>
                     <option value="">Motivo de repetición (opcional)</option>
                     {["Predicación","Aprendizaje","Petición pastoral","Continuidad de serie","Evento especial","Otro"].map(reason => <option key={reason}>{reason}</option>)}
                   </Select>
-                  <details><summary className="cursor-pointer text-sm font-semibold">Alternativas del mismo tema</summary>
-                    {optionsFor(song).length ? optionsFor(song).map(s => <Button key={s.id} variant="secondary" onClick={() => update("songs",schedule.songs.map((entry,i) => i !== index ? entry : {
-                      songId:s.id, titleSnapshot:s.title, keySnapshot:s.keyWithCapo || s.mainKey || "", notes:s.internalNotes || "", pdfUrl:s.pdfPreviewUrl || s.pdfUrl || s.drivePdfUrl || s.chordsUrl || ""
-                    }))}>Usar {s.title} · {rotationLabel(latest.get(s.id))[0]}</Button>) : <p className="text-sm">Sin alternativas con más de 30 días de descanso.</p>}
-                  </details>
                 </div>}
+                <SongAlternatives entry={song} songs={songs} chosen={selectedSongIds} plan={plan} latest={latest}
+                  nearby={nearby} resting={resting} replace={replacement=>update("songs",
+                    schedule.songs.map((entry,i)=>i===index ? songEntry(replacement) : entry))} />
               </div>
             )}
           </SortableList>
@@ -466,10 +469,14 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
 
       {(conflict || saveError) && <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-300">{conflict ? "El servicio cambió durante la edición. Vuelve a abrirlo antes de guardar." : saveError}</p>}
       <div className="mt-2 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-stonewash pt-2 max-sm:[&>button]:px-2">
+        {reviewing ? <Button className="w-full" disabled={!proposed.length} onClick={()=>applyProposal(proposed)}>
+          {schedule.songs.length ? "Agregar al orden" : "Usar propuesta"} · {proposed.length}
+        </Button> : <>
         {savedHere && <small className="mr-auto max-sm:w-full max-sm:text-right">Borrador en esta pestaña</small>}
         {undo && <Button variant="subtle" onClick={() => { setSchedule(s => ({...s,songs:undo})); setUndo(null); }}>Deshacer</Button>}
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         <Button type="submit" isLoading={saving} disabled={Boolean(conflict || draft)} aria-label="Guardar programación">Guardar<span className="hidden sm:inline">programación</span></Button>
+        </>}
       </div>
     </form>
   );

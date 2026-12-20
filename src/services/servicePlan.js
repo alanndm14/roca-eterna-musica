@@ -148,7 +148,7 @@ export function servicePlan(songs, schedule, latest, passage = null, index = ind
       Number(focus.has(key(song.mainTheme))) * 2 + Number(!counts.has(key(song.mainTheme)));
     const reason = link ? link.topic.name + " · " + link.profile.summary : [match && "Letra · "+match.words.join(", "),
       hits.length ? "Tema · "+hits.slice(0,2).map(k=>focus.get(k)).join(", ") : null].filter(Boolean).join(" · ");
-    suggestions.push({song, days, score, reason, link, words:match?.words});
+    suggestions.push({song, days, score, reason, link, themes:hits, words:match?.words});
   }
   suggestions.sort((a,b) => b.score-a.score || (b.days ?? 0)-(a.days ?? 0) || a.song.title.localeCompare(b.song.title,"es"));
   return {hasMatches, focus:[...theology.names,...[...focus.values()].filter(t=>!theology.names.some(name=>key(name)===key(t)))], gaps:[...focus].filter(([k]) => !covered.has(k)).map(([,t])=>t),

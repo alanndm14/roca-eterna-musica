@@ -1,10 +1,32 @@
+function validService(service,current) {
+  return !(current.id && current.id === service.id) && service.date &&
+    !service.deleted && service.active !== false && !service.relatedEntityDeleted &&
+    !/^(cancelad[oa]|cancelled|canceled|suspendid[ao])$/i.test(service.status?.trim());
+}
+
+// Check both directions when editing a service between two scheduled weeks.
+export function nearbyUses(schedules,current) {
+  const nearby = new Map();
+  if (!current.date) return nearby;
+  for (const service of schedules) {
+    if (!validService(service,current)) continue;
+    const offset = Math.round((Date.parse(service.date)-Date.parse(current.date))/86400000);
+    if (!(Math.abs(offset)<=7)) continue;
+    for (const {songId} of service.songs || []) {
+      if (!songId) continue;
+      const days=nearby.get(songId) || new Set();
+      days.add(offset);
+      nearby.set(songId,days);
+    }
+  }
+  return nearby;
+}
+
 export function previousUses(schedules, current) {
   const latest = new Map();
   if (!current.date) return latest;
   for (const service of schedules) {
-    if ((current.id && current.id === service.id) || !service.date || service.date > current.date ||
-      service.deleted || service.active === false || service.relatedEntityDeleted ||
-      /^(cancelad[oa]|cancelled|canceled|suspendid[ao])$/i.test(service.status?.trim())) continue;
+    if (!validService(service,current) || service.date > current.date) continue;
     for (const entry of service.songs || []) {
       if (!entry.songId || latest.get(entry.songId)?.date >= service.date) continue;
       latest.set(entry.songId, { date: service.date, days: Math.round((Date.parse(current.date)-Date.parse(service.date))/86400000) });

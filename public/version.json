@@ -1,12 +1,12 @@
 {
-  "version": "1.0.50",
-  "displayVersion": "1.8.0",
-  "buildVersion": "1.0.50",
-  "releaseId": "2026-12-19-teologia",
-  "date": "2026-12-19",
+  "version": "1.0.51",
+  "displayVersion": "1.8.1",
+  "buildVersion": "1.0.51",
+  "releaseId": "2026-12-20-orden",
+  "date": "2026-12-20",
   "critical": false,
   "silent": false,
   "changes": [
-    "Servicios ahora sugiere cantos según el sentido del pasaje y la letra. Abre «¿Por qué este canto?» para ver las razones."
+    "En Servicios, escribe la predicación y pulsa «Sugerir orden». Puedes cambiar cantos y revisar repeticiones antes de guardar."
   ]
 }

@@ -30,6 +30,8 @@ function lookup(song) {
   try { file=decodeURIComponent(file); } catch { /* literal percent */ }
   return byFile.get(file.toLowerCase()) ?? byTitle.get(clean(song.title));
 }
+export function profileFor(song) { return profiles[lookup(song)]; }
+
 export function theologicalPlan(passage,songs) {
   const parts = passage?.parts || [];
   const themes = new Map(), similarities = new Map(), links = new Map();

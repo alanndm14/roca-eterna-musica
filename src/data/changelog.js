@@ -1,7 +1,10 @@
-export const appVersion = "1.8.0";
-export const appBuildVersion = "1.0.50";
+export const appVersion = "1.8.1";
+export const appBuildVersion = "1.0.51";
 
 export const changelog = [
+  { version: "1.8.1", date: "2026-12-20", title: "Programación más sencilla",
+    added: ["Sugerir o completar el orden de cantos según la predicación", "Cambiar cualquier canto por otro relacionado sin perder su lugar"],
+    changed: ["Avisos de repetición en los siete días anteriores y posteriores al servicio"], fixed: [], pending: [] },
   { version: "1.8.0", date: "2026-12-19", title: "Sugerencias por significado",
     added: ["Fichas de 174 cantos con doctrinas, referencias y respuesta sugerida", "Análisis de los 66 libros disponible en Servicios → Programar"],
     changed: ["Las sugerencias consideran el sentido de la letra, el contexto del pasaje y la rotación"], fixed: [], pending: [] },
