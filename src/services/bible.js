@@ -48,17 +48,31 @@ export function readPassage(ref, book) {
   for (let c=chapter;c<=last;c++) {
     const start = c === chapter ? verse ?? 1 : 1;
     const stop = c === last ? end ?? book[c-1].length : book[c-1].length;
-    parts.push({reference:books[id-1]+" "+c+":"+start+"-"+stop, text:book[c-1].slice(start-1,stop).join(" ")});
+    parts.push({id,chapter:c,start,stop,reference:books[id-1]+" "+c+":"+start+"-"+stop, text:book[c-1].slice(start-1,stop).join(" ")});
   }
   return {label,topic,parts,text:parts.map(p=>p.text).join(" ")};
 }
 
 const cache = new Map();
+const affinityCache = new Map();
+async function affinity(id) {
+  if (!affinityCache.has(id)) {
+    const res = await fetch(import.meta.env.BASE_URL+"affinity-v1/"+id+".json");
+    if (!res.ok) throw new Error("Índice no disponible");
+    affinityCache.set(id,await res.json());
+  }
+  return affinityCache.get(id);
+}
 export async function loadPassage(ref) {
   if (!cache.has(ref.id)) {
     const response = await fetch(import.meta.env.BASE_URL+"rv1909/"+ref.id+".json");
     if (!response.ok) throw new Error("Libro no disponible");
     cache.set(ref.id,await response.json());
   }
-  return readPassage(ref,cache.get(ref.id));
+  const passage = readPassage(ref,cache.get(ref.id));
+  if (!passage.error) {
+    try { passage.affinity = await affinity(ref.id); }
+    catch { passage.offlineIndex = true; }
+  }
+  return passage;
 }

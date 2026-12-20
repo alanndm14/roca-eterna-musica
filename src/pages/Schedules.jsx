@@ -1,3 +1,4 @@
+import { doctrines } from "../data/theology";
 import { parseReference, loadPassage } from "../services/bible";
 import { indexLyrics } from "../services/lyricMatch";
 import pdfWords from "../data/pdfWords.json";
@@ -353,32 +354,50 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
           <Input aria-label="Buscar canto" onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} value={songSearch} onChange={(event) => setSongSearch(event.target.value)} placeholder="Nombre, tema, tono o categoría" />
           {guided && !passage?.error && <details className="mt-2 text-xs text-ink dark:!text-white">
             <summary className="cursor-pointer font-semibold">Cómo se eligen</summary>
-            <p className="mt-1">Se comparan palabras y temas de los 66 libros (Reina-Valera 1909) con el repertorio. Hay texto disponible en {lyricIndex.lyrics.size} de {songs.length} cantos. Los demás participan por tema. Pesan más las palabras distintivas, los temas pendientes y el tiempo sin cantar. Revisa el sentido de la letra antes de elegir.</p>
+            <p className="mt-1">Para una cita bíblica se valoran doctrina (45 %), sentido de la letra (25 %), rotación (15 %), variedad (10 %) y palabras (5 %). Se usan referencias, contexto y similitud calculada con IA. Las asociaciones son orientativas. Revisa el pasaje antes de elegir.</p>
+            <p className="mt-1">Reina-Valera 1909 · Texto disponible en {lyricIndex.lyrics.size} de {songs.length} cantos.</p>
+            {passage?.offlineIndex && <p>Sin conexión al análisis de similitud. Se usan las fichas y el texto.</p>}
             {passage?.text && <p className="mt-2 max-h-32 overflow-auto">{passage.text}</p>}
           </details>}
           <div className="mt-3 max-h-52 overflow-auto lg:max-h-[max(10rem,calc(100dvh-31rem))] rounded-2xl border border-ink/10 bg-stonewash">
             {songResults.map((song) => {
               const alreadyAdded = selectedSongIds.has(song.id);
+              const suggestion = guided && plan.suggestions.find(item=>item.song.id===song.id);
+              const link = suggestion?.link;
               const capoText = Number(song.capo || 0) > 0
                 ? `Capo ${song.capo} · Suena en ${song.keyWithCapo || song.mainKey || "--"}`
                 : `Sin capo · Tono ${song.mainKey || "--"}`;
               return (
+                <div key={song.id} className="border-b border-ink/10 last:border-0 dark:border-white/15">
                 <button
-                  key={song.id}
                   type="button"
                   disabled={alreadyAdded}
                   onClick={() => addSong(song.id)}
-                  className="flex w-full items-center justify-between gap-2 border-b border-ink/10 p-3 text-left hover:bg-ink/5 last:border-b-0 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="flex w-full items-center justify-between gap-2 p-3 text-left hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   <span>
                     <span className="block font-semibold text-ink">{song.title}</span>
-                    {guided && plan.hasMatches && <span className="block text-xs font-semibold text-ink dark:!text-white">{plan.suggestions.find(item => item.song.id === song.id)?.reason}</span>}
+                    {guided && plan.hasMatches && <span className="block text-xs font-semibold text-ink dark:!text-white">{suggestion?.reason}</span>}
                     {schedule.date && <span className={"block text-xs font-bold " + rotationLabel(latest.get(song.id))[1]}>{latest.get(song.id)?.days > 90 ? "En descanso · " : ""}{rotationLabel(latest.get(song.id))[0]}</span>}
                     <span className="text-xs text-ink/55">{song.mainTheme || "Sin tema"} · {capoText}</span>
                     {getOutstandingSongFollowUps(song.id, schedules, schedule).length ? <span className="mt-1 block text-xs font-bold text-amber-700 dark:text-amber-300">Tiene un pendiente del uso anterior</span> : null}
                   </span>
                   <span className="rounded-full bg-ink/7 px-3 py-1 text-xs font-bold text-ink/55">{alreadyAdded ? "Ya agregado" : "Agregar"}</span>
                 </button>
+                {link && <details className="px-3 pb-3 text-xs text-ink dark:!text-white">
+                  <summary className="cursor-pointer font-semibold">¿Por qué este canto?</summary>
+                  <div className="mt-2 space-y-1 leading-relaxed">
+                    <p><strong>{link.relation} · {link.reference || link.topic.name}</strong></p>
+                    <p>{link.topic.message}.</p>
+                    <p>{link.profile.topics.map(k=>doctrines[k].name).join(" · ")}</p>
+                    <p>Atributo de Dios · {link.topic.attribute}</p>
+                    <p>Conexión con el evangelio · {link.topic.gospel}</p>
+                    <p>{link.topic.moment} · {link.topic.response}</p>
+                    <p>Para comparar · {link.profile.refs.join(" · ")}</p>
+                    {suggestion.words && <p>Palabras compartidas · {suggestion.words.join(", ")}</p>}
+                  </div>
+                </details>}
+                </div>
               );
             })}
             {!songResults.length && (!guided || plan.hasMatches) ? <p className="p-3 text-sm text-ink/70 dark:!text-white">{guided ? "Sin más coincidencias. Prueba otro tema o busca por título." : "No se encontraron cantos."}</p> : null}

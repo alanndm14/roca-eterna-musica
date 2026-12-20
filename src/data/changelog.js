@@ -1,7 +1,10 @@
-export const appVersion = "1.7.1";
-export const appBuildVersion = "1.0.49";
+export const appVersion = "1.8.0";
+export const appBuildVersion = "1.0.50";
 
 export const changelog = [
+  { version: "1.8.0", date: "2026-12-19", title: "Sugerencias por significado",
+    added: ["Fichas de 174 cantos con doctrinas, referencias y respuesta sugerida", "Análisis de los 66 libros disponible en Servicios → Programar"],
+    changed: ["Las sugerencias consideran el sentido de la letra, el contexto del pasaje y la rotación"], fixed: [], pending: [] },
   { version: "1.7.1", date: "2026-12-19", title: "Sugerencias por pasaje y letra",
     added: ["Consulta los 66 libros en Servicios → Programar", "Revisa el pasaje y las palabras que coinciden con cada canto"],
     changed: ["El balance considera tanto las letras disponibles como los temas"], fixed: [], pending: [] },

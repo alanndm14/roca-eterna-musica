@@ -1,3 +1,5 @@
+import { doctrines } from "../data/theology.js";
+import { theologicalPlan } from "./theology.js";
 import { indexLyrics, compareLyrics } from "./lyricMatch.js";
 import { normalizeSearchText as clean, canonicalThemeKey as key } from "./songUtils.js";
 import { getSongThemeKeys, isChristmasSong } from "./rotationStats.js";
@@ -97,7 +99,14 @@ export function servicePlan(songs, schedule, latest, passage = null, index = ind
     for (const [k,t] of sermonThemes(part.reference,[])) focus.set(k,t);
   }
   for (const [k,t] of sermonThemes(input,songs)) if (!focus.has(k)) focus.set(k,t);
+  const theology = theologicalPlan(passage,songs);
   const matches = compareLyrics(input,index);
+  if (theology.abstain && !passage.topic) {
+    matches.clear();
+    focus.clear();
+  }
+  const hasMatches = Boolean(focus.size || matches.size || theology.links.size);
+  const usedTopics = new Set();
   const byId = new Map(songs.map(s => [s.id,s]));
   const chosen = new Set(schedule.songs.map(s => s.songId));
   const counts = new Map(), covered = new Set();
@@ -114,26 +123,34 @@ export function servicePlan(songs, schedule, latest, passage = null, index = ind
       counts.set(k, {theme:song.mainTheme, count:(counts.get(k)?.count || 0)+1});
     }
     const hits = [...getSongThemeKeys(song || {})].filter(k => focus.has(k));
-    if (hits.length || matches.has(entry.songId)) aligned++;
+    const link = theology.links.get(entry.songId);
+    link?.related.forEach(k=>usedTopics.add(k));
+    link?.profile.topics.forEach(k=>covered.add(key(doctrines[k].name)));
+    if (hits.length || matches.has(entry.songId) || link) aligned++;
     hits.forEach(k => covered.add(k));
   }
   const allowChristmas = schedule.date?.slice(5,7) === "12" || focus.has("navidad");
   const suggestions = [];
-  if (focus.size || matches.size) for (const song of songs) {
+  if (hasMatches) for (const song of songs) {
     if (chosen.has(song.id) || (!allowChristmas && isChristmasSong(song))) continue;
     const hits = [...getSongThemeKeys(song)].filter(k => focus.has(k));
     const match = matches.get(song.id);
-    if (!match && !hits.length) continue;
+    const link = theology.links.get(song.id);
+    if (!link && !match && !hits.length) continue;
     const days = latest.get(song.id)?.days;
     const rotation = days == null ? 2 : days > 90 ? 3 : days > 30 ? 2 : days > 14 ? 1 : 0;
-    const score = Math.min(20,(match?.score || 0)*3) + Math.min(2,hits.length)*6 +
+    const fresh = link?.related.some(k=>!usedTopics.has(k)) || hits.some(k=>!covered.has(k));
+    // Passage weights: doctrine, meaning, rotation, complementary topics, literal overlap.
+    const score = passage?.parts ? 45*(link?.strength ?? (hits.length ? .38 : 0)) +
+      25*(link?.meaning ?? 0) + 15*rotation/3 + 10*Number(fresh) + 5*Math.min(1,(match?.score || 0)/8)
+      : Math.min(20,(match?.score || 0)*3) + Math.min(2,hits.length)*6 +
       rotation * 2 + Number(hits.some(k => !covered.has(k))) * 3 +
       Number(focus.has(key(song.mainTheme))) * 2 + Number(!counts.has(key(song.mainTheme)));
-    const reason = [match && "Letra · "+match.words.join(", "),
+    const reason = link ? link.topic.name + " · " + link.profile.summary : [match && "Letra · "+match.words.join(", "),
       hits.length ? "Tema · "+hits.slice(0,2).map(k=>focus.get(k)).join(", ") : null].filter(Boolean).join(" · ");
-    suggestions.push({song, days, score, reason});
+    suggestions.push({song, days, score, reason, link, words:match?.words});
   }
   suggestions.sort((a,b) => b.score-a.score || (b.days ?? 0)-(a.days ?? 0) || a.song.title.localeCompare(b.song.title,"es"));
-  return {hasMatches:Boolean(focus.size || matches.size), focus:[...focus.values()], gaps:[...focus].filter(([k]) => !covered.has(k)).map(([,t])=>t),
+  return {hasMatches, focus:[...theology.names,...[...focus.values()].filter(t=>!theology.names.some(name=>key(name)===key(t)))], gaps:[...focus].filter(([k]) => !covered.has(k)).map(([,t])=>t),
     counts:[...counts.values()].sort((a,b)=>b.count-a.count), aligned, recent, intentional, missing, suggestions};
 }
