@@ -778,7 +778,7 @@ function ScheduleCard({
 }
 
 export function Schedules() {
-  const { canEdit, canDelete, isAdmin, profile } = useAuth();
+  const { canEdit, canDelete, profile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const location=useLocation();
   const navigate=useNavigate();
@@ -1043,16 +1043,16 @@ export function Schedules() {
   return (
     <div className="space-y-4">
       <Card>
-          {canEdit || isAdmin ? (
-            <div className="flex w-full flex-wrap gap-2">
-              {canEdit ? (
-                <Button className="w-full sm:w-auto" onClick={openNewSchedule} data-tour="schedule-new">
-                  <Plus className="h-4 w-4" />
-                  Nueva programación
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+        {canEdit && (
+          <div className="grid w-full gap-2 sm:w-fit">
+            <Button onClick={openNewSchedule} data-tour="schedule-new">
+              <Plus size={16}/>Nueva programación
+            </Button>
+            <Button variant="subtle" onClick={openNewPlannedSong}>
+              <Music2 size={16}/>Canto nuevo o especial
+            </Button>
+          </div>
+        )}
         <div className="view-tabs mt-4" role="group" aria-label="Ver programaciones">
           {[
             ["calendar", "Calendario"],
@@ -1090,7 +1090,6 @@ export function Schedules() {
               <CalendarDays className="h-5 w-5 text-brass" />
               <h3 className="font-bold text-ink">{formatDate(selectedDate)}</h3>
             </div>
-            {canEdit && <Button variant="subtle" className="mb-3 w-full" onClick={openNewPlannedSong}><Music2 size={16}/>Canto nuevo o especial</Button>}
             <div>
               <h4 className="text-xs font-black uppercase tracking-wide text-ink/45">Programaciones del día</h4>
               <div className="mt-3 space-y-3">

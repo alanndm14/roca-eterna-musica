@@ -1,7 +1,9 @@
-export const appVersion = "2.0.0";
-export const appBuildVersion = "1.0.55";
+export const appVersion = "2.0.1";
+export const appBuildVersion = "1.0.56";
 
 export const changelog = [
+  {version:"2.0.1",date:"2026-12-21",title:"Servicios",
+    added:[],changed:["Canto nuevo o especial vuelve a estar debajo de Nueva programación."],fixed:[],pending:[]},
   {version:"2.0.0",date:"2026-12-21",title:"Del repertorio al servicio",
     added:["Mi lista se guarda por usuario en este dispositivo y puede convertirse en una programación.","Guía del equipo y respaldo de datos en Ajustes → Sistema."],
     changed:["Historial se abre desde Servicios. La revisión aparece al ordenar los cantos.","Menú simplificado y administración de integrantes en Ajustes."],
