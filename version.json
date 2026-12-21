@@ -1,12 +1,12 @@
 {
-  "version": "1.0.56",
-  "displayVersion": "2.0.1",
-  "buildVersion": "1.0.56",
-  "releaseId": "2026-12-21-musica-201",
+  "version": "1.0.57",
+  "displayVersion": "2.0.2",
+  "buildVersion": "1.0.57",
+  "releaseId": "2026-12-21-musica-202",
   "date": "2026-12-21",
   "critical": false,
   "silent": false,
   "changes": [
-    "Canto nuevo o especial vuelve a estar debajo de Nueva programación."
+    "Transiciones más suaves en botones, pestañas y navegación."
   ]
 }
