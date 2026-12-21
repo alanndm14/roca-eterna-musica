@@ -5,7 +5,7 @@ import { BellRing, CalendarPlus, Clock, ExternalLink, FileClock, Music2, RotateC
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { SongExternalLinks } from "../components/ui/SongExternalLinks";
-import { StatCard } from "../components/ui/StatCard";
+
 import { useAuth } from "../hooks/useAuth";
 import { useMusicData } from "../hooks/useMusicData";
 import { formatDate, getCurrentOrNextSchedule, getEstimatedServiceEndDate, getScheduleStartDate, getServiceDisplayLabel, todayString } from "../services/dateUtils";
@@ -17,7 +17,7 @@ import { isAndroidDevice } from "../services/notificationDevice";
 import { resolveScheduleSongs } from "../services/scheduleSongSync";
 import { isPlannedSpecial, plannedSongLabel } from "../services/plannedSong";
 
-import { getRecordedSongUsage } from "../services/songHistory";
+
 const formatRemaining = (schedule, now = new Date()) => {
   const start = getScheduleStartDate(schedule);
   if (!start) return "--";
@@ -36,14 +36,6 @@ const formatRemaining = (schedule, now = new Date()) => {
   const minutes = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000));
   const seconds = Math.floor((diff % (60 * 1000)) / 1000);
   return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
-};
-
-const getMonthlyTopSongs = (songs, schedules, now) => {
-  const month = todayString(now).slice(0, 7);
-  const usage = getRecordedSongUsage(songs, schedules.filter(s => s.date?.startsWith(month)), now);
-  return songs.filter(song => usage.has(song.id))
-    .map(song => ({ title: song.title, count: usage.get(song.id).count }))
-    .sort((a, b) => b.count - a.count).slice(0, 3);
 };
 
 const plannedTypeMatchesSchedule = (plannedType = "", schedule = {}) => {
@@ -89,12 +81,6 @@ export function Dashboard() {
   const [showNotificationWizard, setShowNotificationWizard] = useState(false);
   const isViewer = profile?.role === "viewer";
   const upcoming = useMemo(() => getCurrentOrNextSchedule(schedules, now), [schedules, now]);
-  const missingPdfLinks = songs.filter((song) => !getSongPdfUrl(song)).length;
-  const keynotePending = songs.filter((song) => song.keynoteReviewStatus !== "completado").length;
-  const monthTopSongs = getMonthlyTopSongs(songs, schedules, now);
-  const topDetail = monthTopSongs.length
-    ? monthTopSongs.map((song) => `${song.title} (${song.count})`).join(", ")
-    : "Sin datos este mes";
   const remaining = formatRemaining(upcoming, now);
   const upcomingSongs = useMemo(
     () => resolveScheduleSongs(upcoming, songs, settings.keyPreference || "sharps"),
@@ -364,14 +350,6 @@ export function Dashboard() {
         </Card>
       </section>
 
-      {!isViewer ? (
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <StatCard icon={Music2} label="Cantos en repertorio" value={songs.length} detail="Disponibles para programar" />
-          <StatCard icon={FileClock} label="Sin PDF" value={missingPdfLinks} detail="Pendientes de vincular" delay={0.05} />
-          <StatCard icon={Sparkles} label="Keynote pendiente" value={keynotePending} detail="Láminas por revisar" delay={0.1} />
-          <StatCard icon={RotateCcw} label="Más usados este mes" value={monthTopSongs[0]?.count || "--"} detail={topDetail} delay={0.15} />
-        </section>
-      ) : null}
     </div>
   );
 }

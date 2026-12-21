@@ -133,6 +133,7 @@ export function History() {
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
       <div className="space-y-4">
+        <Link className="inline-flex min-h-10 items-center font-semibold" to="/programacion">← Servicios</Link>
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>

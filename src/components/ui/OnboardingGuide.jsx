@@ -13,10 +13,10 @@ const allSteps = [
   { route: "/programacion", target: '[data-tour="schedule-new"]', title: "Nueva programación", text: "Crea servicios usando la fecha seleccionada.", roles: ["admin", "editor"] },
   { route: "/programacion", target: '[data-tour="service-view"]', title: "Ver servicio", text: "En Ensayar puedes leer PDFs y letras, pasar de canto y marcar tu avance.", roles: ["admin", "editor"] },
   { route: "/servicios", target: '[data-tour="nav-servicios"]', title: "Servicios", text: "En Ensayar puedes leer PDFs y letras, pasar de canto y marcar tu avance.", roles: ["viewer"] },
-  { route: "/historial", target: '[data-tour="nav-historial"]', title: "Historial", text: "Consulta servicios pasados registrados.", roles: ["admin", "editor"] },
+  { route: "/programacion", target: '[data-tour="nav-historial"]', title: "Historial", text: "Consulta y exporta servicios pasados desde Servicios.", roles: ["admin","editor"] },
   { route: "/estadisticas", target: '[data-tour="nav-estadisticas"]', title: "Estadísticas", text: "Analiza repertorio por tema, tono y uso.", roles: ["admin", "editor"] },
-  { route: "/configuracion", target: '[data-tour="nav-configuracion"]', title: "Configuración", text: "Preferencias, notificaciones y ayuda.", roles: ["admin", "editor", "viewer"] },
-  { route: "/auditoria", target: '[data-tour="nav-auditoria"]', title: "Auditoría", text: "Revisa cambios y restaura versiones.", roles: ["admin"] },
+  { route: "/configuracion", target: '[data-tour="nav-configuracion"]', title: "Ajustes", text: "Preferencias, notificaciones y ayuda.", roles: ["admin", "editor", "viewer"] },
+  { route: "/configuracion", target: '[data-tour="nav-configuracion"]', title: "Sistema", text: "Abre Sistema para descargar respaldos y consultar la auditoría.", roles: ["admin"] },
   { route: "/configuracion", target: null, title: "Listo", text: "Puedes volver a abrir esta guía desde Ayuda.", roles: ["admin", "editor", "viewer"] }
 ];
 

@@ -1,4 +1,5 @@
-﻿import { Link } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { MusicBackup } from "../components/settings/MusicBackup";
 import { useEffect, useMemo, useState } from "react";
 import { BellRing, Database, Download, FileSearch, HelpCircle, Image as ImageIcon, LogOut, Palette, Save, Tags, Trash2, Upload, UserPlus } from "lucide-react";
 import { Button } from "../components/ui/Button";
@@ -631,13 +632,11 @@ export function Settings() {
   const [peopleQuery,setPeopleQuery] = useState("");
   const fold = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
   const areas = [
-    ["personal","Mi cuenta","mis preferencias modo oscuro tema colores acento sesión cerrar nombre"],
-    ["alerts","Notificaciones","avisos recordatorios dispositivos permisos push diagnóstico"],
-    ["app","Aplicación","ayuda instalar actualizar actualización actualizaciones versión guía novedades"],
-    isFullAdmin && ["church","Iglesia","institucional nombre logo líderes horarios categorías tipos de canto servicios tonalidad"],
+    ["personal","Mi cuenta","mis preferencias modo oscuro tema colores acento sesión cerrar nombre notificaciones avisos permisos dispositivos"],
+    isFullAdmin && ["church","Iglesia","institucional nombre logo líderes horarios categorías tipos de canto servicios tonalidad versículo diario biblia"],
     (isFullAdmin || isEditor) && ["catalog","Repertorio","temas fusionar " + (isFullAdmin ? "importar csv archivos pdf buscar índice" : "")],
-    canManageAccess && ["access","Equipo","correos autorizados usuarios acceso permisos roles músicos coristas medios"],
-    isFullAdmin && ["verse","Versículo","biblia diario versículos"],
+    canManageAccess && ["access","Integrantes","equipo responsables administradores correos autorizados usuarios acceso permisos roles músicos coristas medios"],
+    ["app","Sistema","ayuda instalar actualizar actualización actualizaciones versión guía novedades respaldo copia auditoría mantenimiento"],
     import.meta.env.DEV && isFullAdmin && ["dev","Desarrollo","demo"]
   ].filter(Boolean);
   const activeArea = areas.some(([id]) => id === area) ? area : "personal";
@@ -725,9 +724,8 @@ export function Settings() {
           </Button>
         </Card>
 </div>
-<div hidden={activeArea !== "alerts"} className="space-y-4">
-        <Card>
-          <h2 className="flex items-center gap-2 text-xl font-bold text-ink"><BellRing className="h-5 w-5 text-brass" />Notificaciones</h2>
+<div hidden={activeArea !== "personal"} className="space-y-4">
+        <details className="rounded-2xl border border-ink/10 p-4 dark:border-white/15"><summary className="cursor-pointer text-lg font-bold">Notificaciones</summary><Card>
           <p className="mt-3 text-sm leading-6 text-ink/60">
             Las notificaciones dentro de la app ya funcionan. Las push del navegador requieren permiso del dispositivo y una VAPID key configurada.
           </p>
@@ -1027,22 +1025,33 @@ export function Settings() {
               ) : null}
             </>
           ) : null}
-        </Card>
+        </Card></details>
 </div>
 <div hidden={activeArea !== "app"} className="space-y-4">
-        {!isViewer ? (
+  {!isViewer && <Card className="space-y-4">
+    <details>
+      <summary className="cursor-pointer font-bold">Guía del equipo</summary>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6">
+        <li>En Repertorio, elige cantos o consulta un pasaje. Abre Mi lista para compartirla o pasarla al editor. La lista se guarda en este dispositivo.</li>
+        <li>Confirma fecha, servicio y líder. Ordena los cantos y abre Revisión automática. Guarda solo cuando quieras publicar el servicio.</li>
+        <li>Para agregar un canto, comprueba primero si existe. Guarda el nombre y completa el tema, el tono, la letra por secciones y los archivos. El análisis teológico detallado requiere una revisión aparte.</li>
+        <li>En Servicios, elige una fecha y abre el servicio para ensayar. Historial permite exportar servicios anteriores. Jóvenes se excluye de la rotación.</li>
+        {isFullAdmin && <li>En Integrantes, agrega el correo y asigna el rol mínimo necesario. Confirma que otro administrador pueda entrar antes de retirar accesos. Descarga una copia antes de los cambios grandes.</li>}
+      </ol>
+    </details>
+    {isFullAdmin && <><MusicBackup/><Link to="/auditoria" className="block font-semibold underline underline-offset-4">Auditoría y restauración de cambios</Link></>}
+  </Card>}
         <Card>
           <h2 className="text-xl font-bold text-ink">Actualizar app</h2>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-ink/65">
             <span>Versión {appVersion}{latestVersion?.version && compareVersions(latestVersion.version,appBuildVersion)>0 ? " · Disponible " + latestVersion.displayVersion : ""}</span>
-            <Link className="font-semibold text-ink underline underline-offset-4" to="/actualizaciones">Ver novedades</Link>
+            {!isViewer && <Link className="font-semibold text-ink underline underline-offset-4" to="/actualizaciones">Ver novedades</Link>}
           </div>
           <Button className="mt-4 w-full" variant="secondary" onClick={refreshApp} disabled={isRefreshingApp}>
             {isRefreshingApp ? "Actualizando..." : latestVersion?.version && compareVersions(latestVersion.version, appBuildVersion) > 0 ? "Actualizar ahora" : "Buscar y actualizar"}
           </Button>
           {updateStatus ? <p className="mt-3 rounded-2xl bg-ink/5 p-3 text-sm text-ink/65">{updateStatus}</p> : null}
         </Card>
-        ) : null}
 </div>
 <div hidden={activeArea !== "app"} className="space-y-4">
         <Card>
@@ -1439,6 +1448,12 @@ export function Settings() {
 <div hidden={activeArea !== "access"} className="space-y-4">
         {canManageAccess ? (
           <Card data-tour="settings-access" className="overflow-hidden">
+            <details className="mb-5 rounded-xl bg-ink/5 p-4 dark:bg-white/10">
+              <summary className="cursor-pointer font-bold">Administradores autorizados · {activeAdmins}</summary>
+              {userRows.filter(u=>u.active!==false && u.role==="admin").map(u=><p className="mt-2 break-all text-sm" key={u.email}>{u.email}{u.source==="authorized" && " · Invitado"}</p>)}
+              <p className="mt-3 text-sm">Un administrador gestiona accesos. Un editor programa y edita cantos. Para consultar y ensayar elige el rol de consulta.</p>
+              {userRows.filter(u=>u.source==="user" && u.active!==false && u.role==="admin").length<2 && <p className="mt-2 text-sm font-semibold">Conviene que dos responsables hayan iniciado sesión como administradores.</p>}
+            </details>
             <h2 className="text-xl font-bold text-ink">Correos autorizados</h2>
             <p className="mt-1 text-sm text-ink/55">Autoriza correos antes de que entren con Google. Los usuarios reales aparecen después de iniciar sesión.</p>
             <div className="mt-5 rounded-2xl border border-ink/10 bg-ink/[0.03] p-3">
@@ -1518,7 +1533,7 @@ export function Settings() {
           </Card>
         ) : null}
 </div>
-<div hidden={activeArea !== "verse"} className="space-y-4">
+<div hidden={activeArea !== "church"} className="space-y-4">
         {isFullAdmin ? <DailyVerseSettings profile={profile} logAuditEvent={logAuditEvent} /> : null}
 </div>
 <div hidden={activeArea !== "dev"} className="space-y-4">

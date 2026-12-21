@@ -253,9 +253,9 @@ export function Stats() {
     <div className="space-y-5">
       <Card>
         <div className="view-tabs" role="group" aria-label="Ver estadísticas">
-          <Button variant={view === "programming" ? "primary" : "secondary"} onClick={() => setView("programming")}>Programación</Button>
-          <Button variant={view === "musicians" ? "primary" : "secondary"} onClick={() => setView("musicians")}>Músicos</Button>
-          <Button variant={view === "balance" ? "primary" : "secondary"} onClick={() => setView("balance")}>Preparación</Button>
+          <Button variant={view === "programming" ? "primary" : "secondary"} onClick={() => setView("programming")}>Rotación</Button>
+          <Button variant={view === "musicians" ? "primary" : "secondary"} onClick={() => setView("musicians")}>Archivos y tonos</Button>
+          <Button variant={view === "balance" ? "primary" : "secondary"} onClick={() => setView("balance")}>Balance</Button>
         </div>
         <details className="mt-3">
           <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">Filtros · {[

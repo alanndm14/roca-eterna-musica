@@ -1,7 +1,11 @@
-export const appVersion = "1.9.2";
-export const appBuildVersion = "1.0.54";
+export const appVersion = "2.0.0";
+export const appBuildVersion = "1.0.55";
 
 export const changelog = [
+  {version:"2.0.0",date:"2026-12-21",title:"Del repertorio al servicio",
+    added:["Mi lista se guarda por usuario en este dispositivo y puede convertirse en una programación.","Guía del equipo y respaldo de datos en Ajustes → Sistema."],
+    changed:["Historial se abre desde Servicios. La revisión aparece al ordenar los cantos.","Menú simplificado y administración de integrantes en Ajustes."],
+    fixed:["Aviso al repetir un título y prevención de accesos ligados a un correo personal."],pending:[]},
   { version: "1.9.2", date: "2026-12-21", title: "Rotación del repertorio",
     added: [], changed: ["Los servicios de Jóvenes quedan fuera del historial de uso, las estadísticas y las sugerencias de programación."], fixed: [], pending: [] },
   { version: "1.9.1", date: "2026-12-20", title: "Consulta por pasaje y rotación",

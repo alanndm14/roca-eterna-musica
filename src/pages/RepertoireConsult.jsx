@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { BookOpen, Check, Plus, Share2 } from "lucide-react";
 import { Modal } from "../components/ui/Modal";
 import { Button } from "../components/ui/Button";
@@ -9,15 +10,16 @@ import { normalizeSearchText } from "../services/songUtils";
 import { todayString } from "../services/dateUtils";
 import { doctrines } from "../data/theology";
 
-function Consultation({songs,schedules,storage}) {
-  const [saved]=useState(()=>{try{return JSON.parse(sessionStorage.getItem(storage)) || {};} catch {return {};}});
+function Consultation({songs,schedules,selection,startList,canEdit}) {
+  const navigate=useNavigate();
+  const {saved,change,available}=selection;
   const [focus,setFocus]=useState(saved.focus || "");
-  const [date,setDate]=useState(saved.date || todayString());
+  const [date,setDate]=useState(saved.date && saved.date>=todayString() ? saved.date : todayString());
   const [ids,setIds]=useState(saved.ids || []);
   const [sources,setSources]=useState(saved.sources || {});
-  const [filter,setFilter]=useState("");
+  const [list,setList]=useState(startList);
   const [rest,setRest]=useState(false);
-  const [list,setList]=useState(false);
+  const [filter,setFilter]=useState("");
   const [notice,setNotice]=useState("");
   const [limit,setLimit]=useState(15);
   const [manual,setManual]=useState(false);
@@ -27,8 +29,8 @@ function Consultation({songs,schedules,storage}) {
   const selected=ids.map(id=>catalog.find(s=>s.id===id)).filter(Boolean);
   useEffect(()=>{
     setNotice("");setManual(false);
-    try {sessionStorage.setItem(storage,JSON.stringify({focus,date,ids,sources}));} catch { /* session only */ }
-  },[storage,focus,date,ids,sources]);
+    change({focus,date,ids,sources});
+  },[focus,date,ids,sources,change]);
   useEffect(()=>setLimit(15),[focus,filter,rest]);
   const bySong=new Map(plan.suggestions.map(s=>[s.song.id,s]));
   const query=normalizeSearchText(filter);
@@ -62,7 +64,7 @@ function Consultation({songs,schedules,storage}) {
           <label className="flex items-center gap-1 py-2"><input type="checkbox" checked={rest} onChange={e=>setRest(e.target.checked)}/>Más de 30 días o sin registro</label>
         </div>
         <RotationHelp date={date || todayString()}/>
-      </> : <p className="mb-2">Puedes volver a consultar otro pasaje sin perder tu lista. Se conserva en esta pestaña y no crea servicios.</p>}
+      </> : <p className="mb-2">{available ? "Tu lista queda guardada en este dispositivo." : "Almacenamiento bloqueado. Copia tu lista antes de salir."} Puedes combinar varios pasajes.</p>}
       {!results.length && !passage?.loading && <p className="py-4">{list ? "Elige cantos en Consultar." : "Sin resultados. Prueba otro tema o ajusta los filtros."}</p>}
       {results.slice(0,list ? results.length : limit).map(song=>{
         const selected=ids.includes(song.id), item=bySong.get(song.id);
@@ -96,6 +98,7 @@ function Consultation({songs,schedules,storage}) {
     {!list && <Input aria-label="Filtrar resultados" value={filter} placeholder="Filtrar por título, tema o tono" onChange={e=>setFilter(e.target.value)}/>}
     {notice && <p role="status">{notice}</p>}
     {manual && <textarea readOnly aria-label="Texto para copiar" className="h-24 p-2" value={text} onFocus={e=>e.target.select()}/>}
+    {list && canEdit && selected.length>0 && <Button onClick={()=>navigate("/programacion?action=lista",{state:{picked:selected.map(s=>s.id),date,focus:topics.length>1 ? "" : topics[0] || focus}})}>Crear programación con esta lista</Button>}
     {selected.length>0 && <div className="flex gap-2">
       {list && <Button variant="secondary" onClick={()=>share(true)}>Copiar</Button>}
       <Button className="flex-1" onClick={()=>share()}><Share2 size={16}/>Compartir lista · {selected.length}</Button>
@@ -103,13 +106,15 @@ function Consultation({songs,schedules,storage}) {
   </div>;
 }
 
-export function RepertoireConsult({songs,schedules,uid,initial=false}) {
+export function RepertoireConsult({songs,schedules,selection,canEdit,initial=false}) {
   const [open,setOpen]=useState(initial);
+  const [startList,setStartList]=useState(false);
   return <>
-    <Button variant="secondary" className="mt-3 w-full sm:w-auto" onClick={()=>setOpen(true)}><BookOpen size={17}/>Consultar por pasaje</Button>
+    <Button variant="secondary" className="mt-3 w-full sm:w-auto" onClick={()=>{setStartList(false);setOpen(true);}}><BookOpen size={17}/>Consultar por pasaje</Button>
+    {!open && selection.saved.ids.length>0 && <Button className="mt-3 sm:ml-2" onClick={()=>{setStartList(true);setOpen(true);}}>Mi lista · {selection.saved.ids.length}</Button>}
     <Modal open={open} title="Cantos por pasaje" centered onClose={()=>setOpen(false)}
       panelClassName="flex h-[87dvh] flex-col" contentClassName="flex min-h-0 flex-1 flex-col">
-      {open && <Consultation songs={songs} schedules={schedules} storage={"roca:consult:"+uid}/>}
+      {open && <Consultation songs={songs} schedules={schedules} selection={selection} startList={startList} canEdit={canEdit}/>}
     </Modal>
   </>;
 }

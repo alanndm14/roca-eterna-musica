@@ -6,7 +6,6 @@ import {
   verifyRequester
 } from "./uploadSongPdfToGithub.js";
 
-const OWNER_EMAIL = "liquea45@gmail.com";
 
 export default async function handler(request, response) {
   applyCors(request, response, "GET, OPTIONS");
@@ -26,15 +25,11 @@ export default async function handler(request, response) {
   try {
     initializeAdmin();
     await verifyAppCheckIfRequired(request);
-    const requester = await verifyRequester(request, {
+    await verifyRequester(request, {
       allowedRoles: ["admin"],
       unauthenticatedMessage: "Necesitas iniciar sesión.",
       forbiddenMessage: "No tienes permiso para ver esta información."
     });
-    if (requester.email !== OWNER_EMAIL) {
-      response.status(403).json({ ok: false, code: "OWNER_ONLY", message: "Solo el propietario puede ver esta información." });
-      return;
-    }
 
     response.status(200).json({
       ok: true,

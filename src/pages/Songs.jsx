@@ -1,3 +1,5 @@
+import { useSelection } from "../hooks/useSelection";
+import { Check, ListPlus } from "lucide-react";
 import { RepertoireConsult } from "./RepertoireConsult";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -174,7 +176,7 @@ function SearchMatchStrip({ matches }) {
   );
 }
 
-export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPreference = "sharps", onSubmit, onCancel }) {
+export function SongForm({ catalog=[], initialSong, themes = [], categoryOptions = [], keyPreference = "sharps", onSubmit, onCancel }) {
   const { profile } = useAuth();
   const showVocalPracticeEditor = canManageVocalPractice(profile);
   const normalizedInitial = normalizeSong(initialSong || blankSong, keyPreference);
@@ -279,6 +281,9 @@ export function SongForm({ initialSong, themes = [], categoryOptions = [], keyPr
       </div>
 <div data-song-panel="General" hidden={panel !== "General"} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
         <Section title="Información básica">
+          {!song.id && <p className="mb-3 text-sm text-ink/70 dark:text-white/80">Empieza con el nombre y el tema. Puedes completar las demás secciones después.</p>}
+          {song.title.trim() && catalog.some(s=>s.id!==song.id && normalizeSearchText(s.title)===normalizeSearchText(song.title)) &&
+            <p role="status" className="mb-3 rounded-xl bg-amber-100 p-3 text-sm text-amber-950">Ya hay un canto con este nombre. Si es otra versión, identifícala en el título.</p>}
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Nombre">
               <Input value={song.title} onChange={(event) => update("title", event.target.value)} required />
@@ -515,6 +520,14 @@ export function Songs() {
   const location = useLocation();
   const navigate = useNavigate();
   const { songs, schedules, plannedNewSongs = [], themes, settings, saveSong } = useMusicData();
+  const selection=useSelection(profile,songs);
+  const listButton=song=>{
+    const chosen=selection.saved.ids.includes(song.id);
+    return <button type="button" aria-pressed={chosen} aria-label={(chosen?"Quitar de mi lista ":"Añadir a mi lista ")+song.title}
+      onClick={e=>{e.stopPropagation();selection.toggle(song.id);}}
+      className={"inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full "+(chosen?"bg-ink text-white dark:bg-brass dark:text-black":"bg-ink/5 text-ink dark:bg-white/10 dark:text-white")}>
+      {chosen?<Check size={18}/>:<ListPlus size={18}/>}</button>;
+  };
   const [filters, setFilters] = useState({
     query: "",
     category: "",
@@ -853,7 +866,6 @@ export function Songs() {
           <h2 className="text-lg font-bold text-ink">{filteredSongs.length === songs.length ? songs.length : filteredSongs.length + " de " + songs.length} cantos</h2>
           {canEdit && <Button onClick={() => setIsAdding(true)} data-tour="song-add"><Plus size={16}/>Agregar canto</Button>}
         </div>
-        <RepertoireConsult songs={songs} schedules={schedules} uid={profile?.uid} initial={new URLSearchParams(location.search).has("consulta")}/>
         <details className="mt-2">
           <summary className="w-fit cursor-pointer py-2 text-sm font-semibold text-ink/70">Descargas</summary>
           <div className="flex flex-wrap gap-2">
@@ -948,6 +960,7 @@ export function Songs() {
             <Button variant={onlyFav ? "primary" : "subtle"} aria-label={"Favoritos · " + favorites.size} title="Favoritos" className="!px-3" aria-pressed={onlyFav} onClick={()=>setOnlyFav(!onlyFav)}>{onlyFav ? "★ Favoritos ×" : "★ " + favorites.size}</Button>
           </div>
         </div>
+        <RepertoireConsult songs={songs} schedules={schedules} selection={selection} canEdit={canEdit} initial={new URLSearchParams(location.search).has("consulta")}/>
         {!isViewer && <details className="mt-2">
           <summary className="w-fit cursor-pointer py-2 text-sm font-semibold text-ink/70">Filtros {Object.keys(filters).some(k => k !== "query" && filters[k]) && "· activos"}</summary>
           <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -1092,11 +1105,11 @@ export function Songs() {
 
       {filteredSongs.length && compact ? (
         <div className="divide-y divide-ink/10 overflow-hidden rounded-2xl border border-ink/10 bg-white">
-          {filteredSongs.map(song => <button type="button" key={song.id} onClick={() => navigate("/repertorio/" + song.id)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-brass/10">
+          {filteredSongs.map(song => <div key={song.id} className="flex items-center"><button type="button" onClick={() => navigate("/repertorio/" + song.id)} className="flex w-full items-center gap-3 p-3 text-left hover:bg-brass/10">
             <SongCoverImage song={song} wrapperClassName="h-11 w-11 shrink-0 rounded-xl"/>
             <div className="min-w-0 flex-1"><strong className="block truncate">{song.title}</strong><SongLastSung date={realUsageBySong.get(song.id)?.lastDate} today={historyToday}/></div>
             {!isViewer && <strong>{song.keyWithCapo || song.mainKey}</strong>}
-          </button>)}
+          </button>{listButton(song)}</div>)}
         </div>
       ) : filteredSongs.length && viewMode === "list" && !isViewer ? (
         <Card className="p-0">
@@ -1124,6 +1137,7 @@ export function Songs() {
                     <tr key={song.id} className="border-b border-ink/10 last:border-b-0 hover:bg-ink/5">
                       <td className="px-4 py-3">
                         <div className="flex items-start gap-3">
+                          {listButton(song)}
                           <SongCoverImage song={song} wrapperClassName="hidden h-10 w-10 rounded-xl sm:block" />
                           <div className="min-w-0">
                             <Link to={`/repertorio/${song.id}`} className="font-bold text-ink hover:text-brass">{song.title}</Link>
@@ -1222,7 +1236,7 @@ export function Songs() {
                       )}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center">{favoriteButton(song.id)}{!isViewer ? <span className="rounded-xl bg-ink px-3 py-1 text-sm font-bold text-white">{song.mainKey || "--"}</span> : null}</div>
+                  <div className="flex shrink-0 items-center">{listButton(song)}{favoriteButton(song.id)}{!isViewer ? <span className="rounded-xl bg-ink px-3 py-1 text-sm font-bold text-white">{song.mainKey || "--"}</span> : null}</div>
                 </div>
                 <div className="mt-3"><SongLastSung date={realUsageBySong.get(song.id)?.lastDate} today={historyToday} /></div>
                 <SearchMatchStrip matches={matchLabels} />
@@ -1249,7 +1263,7 @@ export function Songs() {
       )}
 
       <Modal open={isAdding || Boolean(editingSong)} title={editingSong ? "Editar canto" : "Agregar canto"} onClose={closeModal} wide>
-        <SongForm
+        <SongForm catalog={songs}
           initialSong={editingSong || blankSong}
           themes={themeOptions}
           categoryOptions={getSongCategoryOptions(settings, songs, editingSong?.category)}

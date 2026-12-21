@@ -7,7 +7,7 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 6;
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://musica.rocaeternamexico.com.mx",
-  "https://alanndm14.github.io",
+
   "https://roca-eterna-musica.vercel.app"
 ];
 const requestBuckets = new Map();

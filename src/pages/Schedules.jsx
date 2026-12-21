@@ -3,9 +3,9 @@ import { RotationHint, RotationHelp } from "../components/smart/RotationHint";
 import { OrderPreview, SongAlternatives } from "./OrderPreview";
 import { songEntry, proposeOrder, typicalLength } from "../services/orderProposal";
 import { doctrines } from "../data/theology";
-import { ServiceViews } from "../components/layout/ServiceViews";
+
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useRef } from "react";
 import { isChristmasSong } from "../services/rotationStats";
 import { pdf } from "@react-pdf/renderer";
@@ -18,7 +18,7 @@ import { Modal } from "../components/ui/Modal";
 import { PlannedSongBadge } from "../components/ui/PlannedSongBadge";
 import { SortableList, SortableHandle } from "../components/ui/SortableList";
 import { SongNameLink } from "../components/ui/SongNameLink";
-import { getRiskTone, ServiceReviewPanel } from "../components/smart/ServiceReviewPanel";
+import { ServiceReviewPanel } from "../components/smart/ServiceReviewPanel";
 import { ServiceFollowUpPanel } from "../components/smart/ServiceFollowUpPanel";
 import { SongFollowUpNotice } from "../components/smart/SongFollowUpNotice";
 import { SongCoverImage } from "../components/song/SongCoverArtwork";
@@ -68,9 +68,14 @@ const blankPlannedNewSong = {
   notes: ""
 };
 
+function newProgram(date,settings) {
+  const option=getServiceTypeOptions(settings).find(s=>s.weekday===dateWeekday(date) && !s.special);
+  return option ? {...blankSchedule,date,serviceType:option.value,serviceLabel:option.label,time:option.time} : {...blankSchedule,date};
+}
+
 const dateWeekday = (date) => (date ? new Date(`${date}T00:00:00`).getDay() : null);
 
-function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, onCancel }) {
+function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, onCancel, fromList }) {
   const serviceOptions = useMemo(() => getServiceTypeOptions(settings), [settings]);
   const worshipLeaders = useMemo(() => [...getWorshipLeaderOptions(settings), "Otro"], [settings]);
   const getService = (value) => serviceOptions.find((item) => item.value === value) || serviceOptions[0];
@@ -95,11 +100,13 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   const [manualLeader, setManualLeader] = useState(initialLeaderChoice === "Otro" ? initialSchedule?.leader || "" : "");
   const [songSearch, setSongSearch] = useState("");
   const { profile } = useAuth();
-  const draftKey = "roca:plan:" + (profile?.uid || profile?.email || "demo") + ":" + (initialSchedule.id || "new");
+  const draftKey = "roca:plan:" + (profile?.uid || profile?.email || "demo") + ":" + (initialSchedule.id || (fromList ? "selection:"+fromList : "new"));
+  const check=useMemo(()=>schedule.date && schedule.songs.length ? reviewServiceSchedule(schedule,songs,schedules) : null,[schedule,songs,schedules]);
   const initial = useRef(schedule);
   const [draft, setDraft] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey)); } catch { return null; }
   });
+  const [planExtra,setPlanExtra]=useState(false);
   const [savedHere, setSavedHere] = useState(false);
   const [undo, setUndo] = useState(null);
   const editorBody = useRef(null);
@@ -188,7 +195,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
     setSchedule((current) => ({
       ...current,
       serviceType,
-      isSpecialService: special ? true : current.isSpecialService,
+      isSpecialService: special || (!getService(current.serviceType).special && current.serviceType!=="especial" && current.isSpecialService),
       serviceLabel: special ? current.serviceLabel || "Servicio especial" : nextService.label,
       time: nextService.time || current.time || "",
       type: special ? current.serviceLabel || "Servicio especial" : nextService.label
@@ -227,7 +234,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
     if (saving || conflict || draft || reviewing) return;
     setSaving(true);
     try {
-      await onSubmit({ ...schedule, serviceLabel: label, type: label, time: special ? schedule.time : nextService.time });
+      await onSubmit({ ...schedule, serviceLabel: label, type: label, time: special ? schedule.time : nextService.time, isSpecialService:special || schedule.isSpecialService },planExtra);
       sessionStorage.removeItem(draftKey);
     } catch {
       setSaving(false);
@@ -271,12 +278,12 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                 <Input value={schedule.serviceLabel || ""} onChange={(event) => update("serviceLabel", event.target.value)} placeholder="Aniversario, conferencia, otro" />
               </Field>
             ) : null}
-            <Field label="¿Es servicio especial?">
+            {!(service.special || service.value==="especial") && <Field label="Programa especial">
               <Select value={schedule.isSpecialService ? "si" : "no"} onChange={(event) => update("isSpecialService", event.target.value === "si")}>
                 <option value="no">No</option>
                 <option value="si">Sí</option>
               </Select>
-            </Field>
+            </Field>}
             <Field label={service.special || service.value === "especial" ? "Hora manual" : "Hora automática"}>
               <Input type="time" value={schedule.time || ""} disabled={!(service.special || service.value === "especial")} onChange={(event) => update("time", event.target.value)} />
             </Field>
@@ -295,6 +302,9 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
               </Field>
             ) : null}
           </div>
+          <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" checked={planExtra} onChange={e=>setPlanExtra(e.target.checked)}/>Planear un canto nuevo o especial después de guardar
+          </label>
           {wrongDay ? (
             <p className="mt-4 rounded-2xl bg-brass/12 px-4 py-3 text-sm font-semibold text-brass">
               Revisa la fecha: este servicio normalmente corresponde a {service.weekday === 0 ? "domingo" : "miércoles"}.
@@ -432,6 +442,10 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
               </div>
             )}
           </SortableList>
+          {check && <details className="my-3 rounded-xl bg-ink/5 p-3 dark:bg-white/10">
+            <summary className="cursor-pointer text-sm font-bold">Revisión automática · {check.score===100 ? "Listo" : check.score+"% de preparación"}</summary>
+            <ServiceReviewPanel review={check} compact/>
+          </details>}
         </section>
         </div>
 
@@ -672,16 +686,10 @@ function ScheduleCard({
   onViewSpecialProgram,
   onPrintSpecialProgram,
   onPrintSpecialProgramFourUp,
-  onOpenReview,
   workspace = false
 }) {
   const special = isSpecialService(schedule);
   const liveSongs = resolveScheduleSongs(schedule, songs);
-  const review = reviewServiceSchedule(schedule, songs, schedules);
-  const risk = getRiskTone(review.score);
-  const pendingReviews = (review.groups || [])
-    .filter((group) => group.title === "Faltan revisiones")
-    .reduce((total, group) => total + (group.items?.length || 0), 0);
   return (
     <Card>
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -699,28 +707,18 @@ function ScheduleCard({
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          {canEdit ? (
-            <>
-              <Button variant="subtle" onClick={() => onEdit(schedule)}><Edit3 className="h-4 w-4" />Editar</Button>
-              <Button variant="secondary" onClick={() => onDuplicate(schedule)}><Copy className="h-4 w-4" />Duplicar</Button>
-            </>
-          ) : null}
-          {canDelete ? (
+          <Link data-tour="service-view" className="inline-flex min-h-11 items-center rounded-xl bg-ink px-4 font-semibold text-white dark:bg-brass dark:!text-black" to={"/programacion?view=servicio&schedule="+encodeURIComponent(schedule.id)}>Abrir servicio</Link>
+          {canEdit && <Button variant="secondary" onClick={()=>onEdit(schedule)}><Edit3 size={16}/>Editar</Button>}
+          {(canEdit || canDelete) && <details className="w-full">
+            <summary className="cursor-pointer py-2 text-sm font-semibold">Más opciones</summary>
+            {canEdit && <Button variant="subtle" onClick={()=>onDuplicate(schedule)}>Duplicar</Button>}
+            {canDelete ? (
             <Button variant="danger" onClick={() => confirm("¿Eliminar esta programación?") && onDelete(schedule.id)}>
               <Trash2 className="h-4 w-4" />
               Eliminar
             </Button>
-          ) : null}
+            ) : null}</details>}
         </div>
-      </div>
-      <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-ink/10 bg-ink/5 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-white/10 dark:bg-white/6">
-        <p className="text-sm font-bold text-ink">
-          Preparación {review.score}% · {risk.label} · {pendingReviews} {pendingReviews === 1 ? "revisión pendiente" : "revisiones pendientes"}
-        </p>
-        <Button variant="secondary" onClick={onOpenReview}>
-          <ClipboardCheck className="h-4 w-4" />
-          Ver revisión
-        </Button>
       </div>
       {special ? (
         <div className="mt-5 rounded-2xl border border-brass/25 bg-brass/10 p-4">
@@ -782,6 +780,9 @@ function ScheduleCard({
 export function Schedules() {
   const { canEdit, canDelete, isAdmin, profile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location=useLocation();
+  const navigate=useNavigate();
+  const [fromList,setFromList]=useState("");
   const {
     songs,
     schedules,
@@ -811,10 +812,8 @@ export function Schedules() {
   const [programDraft, setProgramDraft] = useState([]);
   const [programPreviewUrl, setProgramPreviewUrl] = useState("");
   const [programPreviewTitle, setProgramPreviewTitle] = useState("Programa especial");
-  const [tab, setTab] = useState(() => savedNavigation.tab || "calendar");
+  const [tab, setTab] = useState(() => savedNavigation.tab==="upcoming" ? "upcoming" : "calendar");
   const [selectedScheduleId, setSelectedScheduleId] = useState(() => searchParams.get("schedule") || savedNavigation.scheduleId || "");
-  const [activeScheduleWorkspaceTab,setActiveScheduleWorkspaceTab]=useState(()=>
-    !searchParams.has("tab") && ["review","followup"].includes(savedNavigation.workspaceTab) ? savedNavigation.workspaceTab : "program");
   const [selectedDate, setSelectedDate] = useState(() => {
     const requestedDate = searchParams.get("date");
     if (requestedDate) return requestedDate;
@@ -826,7 +825,6 @@ export function Schedules() {
   });
   const [query, setQuery] = useState("");
   const selectedSchedule = schedules.find((schedule) => schedule.id === selectedScheduleId) || null;
-  const nextAvailableSchedule = useMemo(() => getCurrentOrNextSchedule(schedules), [schedules]);
   const selectedReview = useMemo(
     () => selectedSchedule ? reviewServiceSchedule(selectedSchedule, songs, schedules) : null,
     [schedules, selectedSchedule, songs]
@@ -834,8 +832,17 @@ export function Schedules() {
 
   useEffect(() => {
     const scheduleId = searchParams.get("schedule");
-    const requestedTab = searchParams.get("tab");
-    if (requestedTab === "programa") setActiveScheduleWorkspaceTab("program");
+    if (canEdit && searchParams.get("action")==="lista" && Array.isArray(location.state?.picked)) {
+      const {picked,date,focus}=location.state;
+      const entries=[...new Set(picked)].map(id=>songs.find(s=>s.id===id && !s.deleted && s.active!==false)).filter(Boolean).map(s=>songEntry(s));
+      if (!entries.length) return;
+      const day=date || todayString();
+      setEditingSchedule(null);
+      setFromList(day+":"+picked.join(","));
+      setNewScheduleDraft({...newProgram(day,settings),songs:entries,sermonFocus:focus || ""});
+      setSearchParams({date:day},{replace:true,state:null});
+      return;
+    }
 
     if (scheduleId) {
       const schedule = schedules.find((item) => item.id === scheduleId);
@@ -861,22 +868,21 @@ export function Schedules() {
       setSelectedDate(date);
       setTab("calendar");
     }
-  }, [schedules, searchParams]);
+  }, [schedules, searchParams, songs, canEdit, location.state]);
 
   useEffect(() => {
     sessionStorage.setItem(navigationStorageKey, JSON.stringify({
       tab,
       scheduleId: selectedScheduleId,
       date: selectedDate,
-      workspaceTab: activeScheduleWorkspaceTab
     }));
-  }, [activeScheduleWorkspaceTab, navigationStorageKey, selectedDate, selectedScheduleId, tab]);
+  }, [navigationStorageKey, selectedDate, selectedScheduleId, tab]);
 
-  const selectSchedule = (schedule, workspaceTab = activeScheduleWorkspaceTab) => {
+  const selectSchedule = (schedule) => {
     if (!schedule?.id) return;
     setSelectedScheduleId(schedule.id);
     setSelectedDate(schedule.date || selectedDate);
-    setActiveScheduleWorkspaceTab(workspaceTab);
+    requestAnimationFrame(()=>document.getElementById("selected-service")?.scrollIntoView({block:"start"}));
     const next = new URLSearchParams(searchParams);
     next.delete("date");
     next.set("schedule", schedule.id);
@@ -884,13 +890,6 @@ export function Schedules() {
     setSearchParams(next, { replace: true });
   };
 
-  const setWorkspaceTab = (workspaceTab) => {
-    setActiveScheduleWorkspaceTab(workspaceTab);
-    const next = new URLSearchParams(searchParams);
-    if (selectedScheduleId) next.set("schedule", selectedScheduleId);
-    next.delete("tab");
-    setSearchParams(next, { replace: true });
-  };
 
   const searchedSchedules = useMemo(() => {
     const term = query.toLowerCase();
@@ -926,28 +925,26 @@ export function Schedules() {
     const today = todayString();
     const list = searchedSchedules.filter((schedule) => {
       if (tab === "upcoming") return schedule.date >= today;
-      if (tab === "past") return schedule.date < today;
       if (tab === "calendar") return schedule.date === selectedDate;
       return true;
     });
-    return [...list].sort((a, b) => (tab === "past" ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
+    return [...list].sort((a, b) => (a.date.localeCompare(b.date)));
   }, [searchedSchedules, selectedDate, tab]);
   const visiblePlannedNewSongs = useMemo(() => {
     const today = todayString();
     return searchedPlannedNewSongs
       .filter((item) => {
         if (tab === "upcoming") return item.plannedDate >= today;
-        if (tab === "past") return item.plannedDate < today;
         if (tab === "calendar") return item.plannedDate === selectedDate;
         return true;
       })
-      .sort((a, b) => (tab === "past" ? b.plannedDate.localeCompare(a.plannedDate) : a.plannedDate.localeCompare(b.plannedDate)));
+      .sort((a, b) => (a.plannedDate.localeCompare(b.plannedDate)));
   }, [searchedPlannedNewSongs, selectedDate, tab]);
 
   const openNewSchedule = () => {
     const date = tab === "calendar" ? selectedDate || todayString() : todayString();
     setEditingSchedule(null);
-    setNewScheduleDraft({ ...blankSchedule, date });
+    setNewScheduleDraft(newProgram(date,settings));
   };
   const openNewPlannedSong = () => {
     const plannedDate = tab === "calendar" ? selectedDate || todayString() : todayString();
@@ -959,6 +956,7 @@ export function Schedules() {
   };
 
   const closeModal = () => {
+    setFromList("");
     setEditingSchedule(null);
     setNewScheduleDraft(null);
   };
@@ -1044,20 +1042,13 @@ export function Schedules() {
 
   return (
     <div className="space-y-4">
-      <ServiceViews schedule={selectedSchedule || (tab === "calendar" && visibleSchedules.length ? visibleSchedules.find(s => s.id === nextAvailableSchedule?.id) || visibleSchedules[0] : nextAvailableSchedule)} />
       <Card>
           {canEdit || isAdmin ? (
             <div className="flex w-full flex-wrap gap-2">
               {canEdit ? (
-                <Button className="col-span-full" onClick={openNewSchedule} data-tour="schedule-new">
+                <Button className="w-full sm:w-auto" onClick={openNewSchedule} data-tour="schedule-new">
                   <Plus className="h-4 w-4" />
                   Nueva programación
-                </Button>
-              ) : null}
-              {canEdit ? (
-                <Button variant="subtle" className="!px-2" onClick={openNewPlannedSong}>
-                  <Music2 className="h-4 w-4" />
-                  Canto nuevo o especial
                 </Button>
               ) : null}
             </div>
@@ -1066,19 +1057,20 @@ export function Schedules() {
           {[
             ["calendar", "Calendario"],
             ["upcoming", "Próximas"],
-            ["past", "Pasadas"],
-            ["all", "Todas"]
           ].map(([value, label]) => (
             <Button
               key={value}
               variant={tab === value ? "primary" : "secondary"}
               onClick={() => {
                 setTab(value);
+                setSelectedScheduleId("");
+                setSearchParams({},{replace:true});
               }}
             >
               {label}
             </Button>
           ))}
+          <Button data-tour="nav-historial" variant="secondary" onClick={()=>navigate("/historial")}>Historial</Button>
         </div>
         <div className="relative mt-4">
           <Search className="absolute left-3 top-3 h-4 w-4 text-ink/35" />
@@ -1091,7 +1083,6 @@ export function Schedules() {
           <MonthCalendar schedules={searchedSchedules} plannedNewSongs={searchedPlannedNewSongs} selectedDate={selectedDate} onSelectDate={date => {
             setSelectedDate(date);
             setSelectedScheduleId("");
-            setActiveScheduleWorkspaceTab("program");
             setSearchParams({ date }, { replace: true });
           }} />
           <Card>
@@ -1099,6 +1090,7 @@ export function Schedules() {
               <CalendarDays className="h-5 w-5 text-brass" />
               <h3 className="font-bold text-ink">{formatDate(selectedDate)}</h3>
             </div>
+            {canEdit && <Button variant="subtle" className="mb-3 w-full" onClick={openNewPlannedSong}><Music2 size={16}/>Canto nuevo o especial</Button>}
             <div>
               <h4 className="text-xs font-black uppercase tracking-wide text-ink/45">Programaciones del día</h4>
               <div className="mt-3 space-y-3">
@@ -1204,37 +1196,7 @@ export function Schedules() {
       ) : null}
 
       {selectedSchedule ? (
-        <section className="grid min-w-0 gap-4">
-          <Card className="p-4">
-            <p className="text-xs font-black uppercase tracking-wide text-brass">Servicio seleccionado</p>
-            <div className="mt-2 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <h3 className="text-xl font-black text-ink">{selectedSchedule.serviceLabel || selectedSchedule.type || "Servicio"}</h3>
-                <p className="mt-1 text-sm font-semibold text-ink/55">
-                  {formatDate(selectedSchedule.date)} · {selectedSchedule.time || "Sin hora"} · {selectedSchedule.leader || "Sin líder de adoración"} · {(selectedSchedule.songs || []).length} cantos
-                </p>
-              </div>
-              <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
-                {[
-                  ["program", "Programa", FileText],
-                  ["review", "Revisión", ClipboardCheck],
-                  ["followup", "Seguimiento", CheckCircle2]
-                ].map(([value, label, Icon]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setWorkspaceTab(value)}
-                    className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-bold transition ${activeScheduleWorkspaceTab === value ? "bg-ink text-white dark:bg-brass dark:text-ink" : "bg-ink/5 text-ink/65 hover:bg-brass/12 hover:text-ink dark:bg-white/8"}`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </Card>
-
-          {activeScheduleWorkspaceTab === "program" ? (
+        <section id="selected-service" key={selectedSchedule.id} className="grid min-w-0 scroll-mt-24 gap-3">
             <ScheduleCard
               schedule={selectedSchedule}
               songs={songs}
@@ -1248,39 +1210,40 @@ export function Schedules() {
               onViewSpecialProgram={viewSpecialProgram}
               onPrintSpecialProgram={printSpecialProgram}
               onPrintSpecialProgramFourUp={printSpecialProgramFourUp}
-              onOpenReview={() => setWorkspaceTab("review")}
-              workspace
             />
-          ) : null}
-
-
-
-          {activeScheduleWorkspaceTab === "review" && selectedReview ? (
+          {selectedReview && <details className="rounded-xl bg-ink/5 p-3 dark:bg-white/10">
+            <summary className="cursor-pointer font-semibold">Revisión · {selectedReview.score}% de preparación</summary>
             <ServiceReviewPanel review={selectedReview} />
-          ) : null}
+          </details>}
 
-          {activeScheduleWorkspaceTab === "followup" ? (
+          <details className="rounded-xl bg-ink/5 p-3 dark:bg-white/10">
+            <summary className="cursor-pointer font-semibold">Observaciones del servicio</summary>
             <ServiceFollowUpPanel
               schedule={selectedSchedule}
               canEdit={canEdit}
               onSave={saveServiceFollowUp}
               onCloseService={closeScheduleService}
             />
-          ) : null}
+          </details>
         </section>
 
       ) : null}
 
       <Modal open={Boolean(newScheduleDraft) || Boolean(editingSchedule)} title={editingSchedule ? "Editar programación" : "Nueva programación"} onClose={closeModal} wide>
-        <ScheduleForm
+        <ScheduleForm fromList={fromList}
           initialSchedule={editingSchedule || newScheduleDraft || blankSchedule}
           songs={songs}
           schedules={schedules}
           settings={settings}
           onCancel={closeModal}
-          onSubmit={async (schedule) => {
+          onSubmit={async (schedule,planExtra) => {
             await saveSchedule(schedule);
             closeModal();
+            setSearchParams({date:schedule.date},{replace:true});
+            if(planExtra){
+              const serviceType=({"domingo-manana":"domingo_am","domingo-tarde":"domingo_pm","miercoles-oracion":"miercoles","especial":"especial"})[schedule.serviceType] || "otro";
+              setPlannedNewSongDraft({...blankPlannedNewSong,plannedDate:schedule.date,serviceType});
+            }
           }}
         />
       </Modal>

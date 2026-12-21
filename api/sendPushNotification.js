@@ -8,7 +8,7 @@ const invalidTokenCodes = new Set([
 ]);
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://musica.rocaeternamexico.com.mx",
-  "https://alanndm14.github.io"
+
 ];
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
@@ -156,7 +156,7 @@ function applyCors(request, response) {
 }
 
 function appBaseUrl() {
-  return (process.env.PUSH_APP_BASE_URL || process.env.PUSH_ALLOWED_ORIGIN || "https://alanndm14.github.io/roca-eterna-musica").replace(/\/$/, "");
+  return (process.env.PUSH_APP_BASE_URL || process.env.PUSH_ALLOWED_ORIGIN || "https://musica.rocaeternamexico.com.mx").replace(/\/$/, "");
 }
 
 function safeInternalUrl(url = "") {

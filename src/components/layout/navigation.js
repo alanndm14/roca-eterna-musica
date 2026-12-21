@@ -16,10 +16,10 @@ export const navItems = [
   { label: "Repertorio", path: "/repertorio", icon: ListMusic, tourId: "nav-repertorio", roles: ["admin", "editor", "viewer"] },
   { label: "Servicios", keywords: "programación programar ensayo", path: "/programacion", icon: CalendarDays, tourId: "nav-programacion", roles: ["admin", "editor"] },
   { label: "Servicios", path: "/servicios", icon: PanelsTopLeft, tourId: "nav-servicios", roles: ["viewer"] },
-  { label: "Historial", path: "/historial", icon: Clock3, tourId: "nav-historial", roles: ["admin", "editor"] },
+  { searchOnly: true, label: "Historial", path: "/historial", icon: Clock3, tourId: "nav-historial", roles: ["admin", "editor"] },
   { label: "Estadísticas", path: "/estadisticas", icon: BarChart3, tourId: "nav-estadisticas", roles: ["admin", "editor"] },
-  { label: "Configuración", path: "/configuracion", icon: Settings, tourId: "nav-configuracion", roles: ["admin", "editor", "viewer"] },
-  { label: "Auditoría", path: "/auditoria", icon: FileClock, tourId: "nav-auditoria", roles: ["admin"] },
+  { label: "Ajustes", path: "/configuracion", icon: Settings, tourId: "nav-configuracion", roles: ["admin", "editor", "viewer"] },
+  { searchOnly: true, label: "Auditoría", path: "/auditoria", icon: FileClock, tourId: "nav-auditoria", roles: ["admin"] },
   { searchOnly: true, label: "Actualizaciones", path: "/actualizaciones", icon: History, tourId: "nav-actualizaciones", roles: ["admin", "editor"] }
 ];
 
@@ -40,7 +40,7 @@ export const getVisibleNavItems = (profileOrRole = "viewer") => {
   ));
 };
 
-const mobilePrimaryOrder = ["/", "/repertorio", "/programacion"];
+const mobilePrimaryOrder = ["/", "/repertorio", "/programacion", "/estadisticas", "/configuracion"];
 
 export const getMobilePrimaryItems = (profileOrRole = "viewer") => {
   const profile = normalizeProfile(profileOrRole);
@@ -49,7 +49,7 @@ export const getMobilePrimaryItems = (profileOrRole = "viewer") => {
   return mobilePrimaryOrder
     .map((path) => visible.find((item) => item.path === path))
     .filter(Boolean)
-    .slice(0, 4);
+    .slice(0, 5);
 };
 export const getMobileExtraItems = (profileOrRole = "viewer") =>
   getVisibleNavItems(profileOrRole)

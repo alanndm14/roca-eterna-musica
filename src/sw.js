@@ -126,7 +126,7 @@ function shouldShowMessage(message = {}) {
   const data = message.data || {};
   const recipientEmail = String(data.recipientEmail || "").toLowerCase();
   if (data.type === "user_online") {
-    return recipientEmail === "liquea45@gmail.com" && activeProfileEmail === recipientEmail;
+    return false;
   }
   if (recipientEmail && activeProfileEmail && recipientEmail !== activeProfileEmail) return false;
   return true;

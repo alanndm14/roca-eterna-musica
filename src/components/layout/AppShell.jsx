@@ -27,7 +27,7 @@ const pageNames = {
   "/servicios": "Servicios",
   "/historial": "Historial",
   "/estadisticas": "Estadísticas",
-  "/configuracion": "Configuración",
+  "/configuracion": "Ajustes",
   "/auditoria": "Registro de cambios",
   "/actualizaciones": "Actualizaciones"
 };
@@ -71,7 +71,7 @@ const notificationKey = (notification = {}) => notification.pushNotificationId |
 const isMessageForProfile = (message = {}, profile = {}) => {
   const recipientEmail = String(message.recipientEmail || message.data?.recipientEmail || "").toLowerCase();
   if (message.type === "user_online") {
-    return recipientEmail === "liquea45@gmail.com" && String(profile?.email || "").toLowerCase() === recipientEmail;
+    return false;
   }
   if (recipientEmail) return String(profile?.email || "").toLowerCase() === recipientEmail;
   return true;
