@@ -1,12 +1,12 @@
 {
-  "version": "1.0.52",
-  "displayVersion": "1.9.0",
-  "buildVersion": "1.0.52",
-  "releaseId": "2026-12-20-atril",
+  "version": "1.0.53",
+  "displayVersion": "1.9.1",
+  "buildVersion": "1.0.53",
+  "releaseId": "2026-12-20-consulta",
   "date": "2026-12-20",
   "critical": false,
   "silent": false,
   "changes": [
-    "Ensayar ahora tiene modo atril, gestos y acceso sin conexión. Encuentra el PDF unido en Más opciones."
+    "Consulta por pasaje y comparte una lista desde Repertorio. Revisa las fechas de cada canto en Estadísticas."
   ]
 }
