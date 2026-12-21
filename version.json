@@ -1,12 +1,12 @@
 {
-  "version": "1.0.54",
-  "displayVersion": "1.9.2",
-  "buildVersion": "1.0.54",
-  "releaseId": "2026-12-21-rotacion",
+  "version": "1.0.55",
+  "displayVersion": "2.0.0",
+  "buildVersion": "1.0.55",
+  "releaseId": "2026-12-21-musica-200",
   "date": "2026-12-21",
   "critical": false,
   "silent": false,
   "changes": [
-    "Los servicios de Jóvenes ya no cuentan para la rotación ni las estadísticas."
+    "Elige cantos en Repertorio y consérvalos en Mi lista. Ahora es más sencillo programar y consultar servicios."
   ]
 }
