@@ -22,7 +22,7 @@ export function SmartCard({ icon: Icon, title, description, metric, action, onCl
     <motion.button
       type="button"
       onClick={onClick}
-      className={`group min-w-0 max-w-full w-full rounded-[1.75rem] border border-white/60 bg-white/74 p-5 text-left shadow-soft backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-brass/45 hover:bg-brass/10 dark:border-white/10 dark:bg-white/8 dark:hover:bg-brass/12 ${className}`}
+      className={`group min-w-0 max-w-full w-full rounded-[1.75rem] border border-white/60 bg-white/74 p-5 text-left shadow-soft backdrop-blur-xl transition hover:border-brass/45 hover:bg-brass/10 dark:border-white/10 dark:bg-white/8 dark:hover:bg-brass/12 ${className}`}
       whileHover={reduceMotion ? undefined : { y: -2 }}
       transition={{ duration: 0.18 }}
     >

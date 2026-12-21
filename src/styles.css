@@ -475,7 +475,43 @@ h1, h2, h3 { letter-spacing: -.025em; text-wrap: balance; }
 .ui-button.ui-primary { background: var(--action); box-shadow: 0 2px 3px #082e2812; }
 .ui-button.ui-primary:hover { background: #14483f; }
 .ui-button.ui-accent { background: #89602a; }
-.ui-button:active:not(:disabled) { transform: translateY(1px); }
+/* Individual translate/scale leave positioning transforms intact. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, a.inline-flex, a.rounded-xl, .app-sidebar nav a, .mobile-bottom-nav a, summary):not(.cursor-grab, .inset-0, .service-song-card) {
+    transition-property: background-color, border-color, color, opacity, box-shadow, translate, scale;
+    transition-duration: 170ms, 170ms, 150ms, 150ms, 220ms, 230ms, 240ms;
+    transition-timing-function: cubic-bezier(.2,.75,.25,1);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Keep tabs and calendar cells aligned. Lift standalone actions only. */
+  @media (hover: hover) and (pointer: fine) {
+    :is(.ui-button, a.inline-flex, .app-header button):not(:disabled, [aria-disabled="true"], [aria-pressed], .inset-0, .view-tabs *, :active):hover {
+      translate: 0 -1px;
+    }
+    .ui-button:is(.ui-primary, .ui-accent):not(:disabled, [aria-disabled="true"], .view-tabs *, :active):hover {
+      box-shadow: 0 4px 10px rgb(8 46 40 / .16);
+    }
+  }
+
+  :is(button, a.inline-flex, a.rounded-xl, .app-sidebar nav a, .mobile-bottom-nav a, summary):not(:disabled, [aria-disabled="true"], .cursor-grab, .inset-0, .service-song-card):active {
+    scale: .982;
+    transition-duration: 85ms;
+    transition-timing-function: ease-out;
+  }
+  :is(button, a):not(:disabled, [aria-disabled="true"], .cursor-grab, .inset-0):is(.rounded-full, .h-10.w-10, .h-11.w-11, [aria-pressed].min-h-16):active {
+    scale: .95;
+  }
+
+  :is(.mobile-bottom-nav, .app-sidebar nav) a svg {
+    transition: translate 240ms cubic-bezier(.2,.75,.25,1), color 160ms ease;
+  }
+  .mobile-bottom-nav a[aria-current="page"] svg { translate: 0 -2px; }
+  .app-sidebar nav a[aria-current="page"] svg { translate: 2px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-song-card:is(:active,:hover) { transform: none; }
+}
 :where(button, a, summary, [tabindex]):focus-visible {
   outline: 3px solid #bc873c;
   outline-offset: 2px;

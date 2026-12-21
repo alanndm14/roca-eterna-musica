@@ -749,7 +749,7 @@ export function AppShell() {
         <button
           type="button"
           onClick={showDemoInternalUpdate}
-          className="fixed bottom-24 right-4 z-[9000] rounded-full border border-brass/35 bg-ink px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-2xl transition hover:-translate-y-0.5 hover:bg-brass lg:bottom-5"
+          className="fixed bottom-24 right-4 z-[9000] rounded-full border border-brass/35 bg-ink px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-2xl transition hover:bg-brass lg:bottom-5"
         >
           Demo update
         </button>

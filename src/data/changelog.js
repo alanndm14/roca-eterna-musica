@@ -1,7 +1,9 @@
-export const appVersion = "2.0.1";
-export const appBuildVersion = "1.0.56";
+export const appVersion = "2.0.2";
+export const appBuildVersion = "1.0.57";
 
 export const changelog = [
+  {version:"2.0.2",date:"2026-12-21",title:"Controles más suaves",
+    added:[],changed:["Transiciones más suaves en botones, pestañas y navegación."],fixed:[],pending:[]},
   {version:"2.0.1",date:"2026-12-21",title:"Servicios",
     added:[],changed:["Canto nuevo o especial vuelve a estar debajo de Nueva programación."],fixed:[],pending:[]},
   {version:"2.0.0",date:"2026-12-21",title:"Del repertorio al servicio",
