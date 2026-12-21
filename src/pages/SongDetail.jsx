@@ -1,3 +1,5 @@
+import {getRecordedServices} from "../services/songHistory";
+import {getRotationServiceLabel} from "../services/rotationStats";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, CheckCircle, Copy, Edit3, ExternalLink, FileText, Trash2 } from "lucide-react";
@@ -11,7 +13,7 @@ import { SongCoverBackdrop, SongCoverImage, songCoverAccentStyle } from "../comp
 import { SongExternalLinks } from "../components/ui/SongExternalLinks";
 import { useAuth } from "../hooks/useAuth";
 import { useMusicData } from "../hooks/useMusicData";
-import { formatDate, formatScheduleDateWithService, getCurrentOrNextSchedule, getPastSchedules, getServiceDisplayLabel } from "../services/dateUtils";
+import { formatDate, getCurrentOrNextSchedule, getServiceDisplayLabel } from "../services/dateUtils";
 import { testPublicPdfPath } from "../services/publicPdfTools";
 import {
   getSongExternalChordsUrl,
@@ -74,9 +76,8 @@ export function SongDetail() {
   const lyricsSections = (song.lyricsSections || []).filter((section) => section.text?.trim());
   const hasLyrics = Boolean(lyricsSections.length || song.pdfSearchText || song.pdfOcrText || song.pdfText);
   const themeOptions = collectSongThemes(songs, themes);
-  const usage = getPastSchedules(schedules)
-    .filter((schedule) => !schedule.deleted && schedule.songs?.some((item) => item.songId === song.id))
-    .sort((a, b) => `${b.date}${b.time || ""}`.localeCompare(`${a.date}${a.time || ""}`));
+  const usage = getRecordedServices(songs,schedules)
+    .filter(({songIds})=>songIds.has(song.id)).map(({schedule})=>schedule);
   const toneSummary = Number(song.capo || 0) > 0
     ? `Capo ${song.capo} · Suena en ${song.keyWithCapo || song.mainKey || "--"}`
     : `Tono ${song.mainKey || song.keyWithCapo || "--"}`;
@@ -294,7 +295,7 @@ export function SongDetail() {
             <div className="mt-4 space-y-2">
               {usage.length ? usage.map((schedule) => (
                 <div key={schedule.id} className="rounded-2xl bg-ink/5 p-3 text-sm">
-                  <p className="font-semibold text-ink">{formatScheduleDateWithService(schedule)}</p>
+                  <p className="font-semibold text-ink">{formatDate(schedule.date)} · {getRotationServiceLabel(schedule)}</p>
                   <p className="text-ink/55">{schedule.time || "Sin hora"} · {schedule.leader || "Sin líder de adoración"}</p>
                 </div>
               )) : <p className="text-sm text-ink/55">Sin historial de programación.</p>}

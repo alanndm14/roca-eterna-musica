@@ -1,5 +1,8 @@
+import { isActiveService } from "./songHistory.js";
+import { calendarDaysBetween } from "./rotationStats.js";
+import { todayString } from "./dateUtils.js";
 import { getSongPdfUrl, normalizeSearchText } from "./songUtils";
-import { formatScheduleDateWithService, getEstimatedServiceEndDate, getScheduleStartDate, isYouthSchedule } from "./dateUtils";
+import { formatScheduleDateWithService, getEstimatedServiceEndDate, getScheduleStartDate } from "./dateUtils";
 
 const dayMs = 24 * 60 * 60 * 1000;
 const recentStrongDays = 14;
@@ -19,7 +22,7 @@ export function clampScore(score) {
 const closedStatuses = new Set(["realizado", "realizada", "cerrado", "cerrada", "closed", "done"]);
 
 function isDeletedSchedule(schedule = {}) {
-  return Boolean(schedule.deleted || schedule.active === false || schedule.relatedEntityDeleted || isYouthSchedule(schedule));
+  return !isActiveService(schedule);
 }
 
 function scheduleKey(schedule = {}) {
@@ -152,7 +155,7 @@ export function getRealSongUsage(songId, schedules = [], options = {}) {
   const excludeScheduleId = options.excludeScheduleId || options.currentSchedule?.id || "";
   const currentSchedule = options.currentSchedule || null;
   const usage = { count: 0, monthCount: 0, recent30Count: 0, recent60Count: 0, lastUsedAt: "", lastUsedDays: null, lastSchedule: null, lastFollowUp: null, usedInPreviousService: false };
-  const currentMonth = now.toISOString().slice(0, 7);
+  const currentMonth = todayString(now).slice(0, 7);
   const previousService = currentSchedule ? getPreviousRealService(currentSchedule, schedules) : null;
 
   (Array.isArray(schedules) ? schedules : []).forEach((schedule) => {
@@ -166,7 +169,7 @@ export function getRealSongUsage(songId, schedules = [], options = {}) {
     const countedInSchedule = new Set((schedule.songs || []).map((entry) => entry.songId).filter(Boolean));
     if (!countedInSchedule.has(songId)) return;
 
-    const daysFromService = Math.floor((now.getTime() - startMs) / dayMs);
+    const daysFromService = calendarDaysBetween(schedule.date,todayString(now));
     usage.count += 1;
     if (String(schedule.date).startsWith(currentMonth)) usage.monthCount += 1;
     if (daysFromService >= 0 && daysFromService <= recentWindowDays) usage.recent30Count += 1;
@@ -234,7 +237,7 @@ export function buildUsageIndex(schedules = [], now = new Date(), options = {}) 
     const startMs = scheduleStartMs(schedule);
     if (!startMs) return;
     if (beforeDateTime && startMs >= new Date(beforeDateTime).getTime()) return;
-    const isFuture = startMs > now.getTime();
+    const isFuture = (currentSchedule || beforeDateTime ? startMs : scheduleEndMs(schedule)) > now.getTime();
     const countedInSchedule = new Set();
     (schedule.songs || []).forEach((entry) => {
       if (!entry.songId) return;
@@ -242,9 +245,9 @@ export function buildUsageIndex(schedules = [], now = new Date(), options = {}) 
       countedInSchedule.add(entry.songId);
       const current = usage.get(entry.songId) || { count: 0, monthCount: 0, recent30Count: 0, recent60Count: 0, lastUsedAt: "", lastUsedDays: null, lastSchedule: null, lastFollowUp: null, usedInPreviousService: false };
       if (!isFuture) {
-        const daysFromService = Math.floor((now.getTime() - startMs) / dayMs);
+        const daysFromService = calendarDaysBetween(schedule.date,todayString(now));
         current.count += 1;
-        if (String(schedule.date).startsWith(now.toISOString().slice(0, 7))) current.monthCount += 1;
+        if (String(schedule.date).startsWith(todayString(now).slice(0, 7))) current.monthCount += 1;
         if (daysFromService >= 0 && daysFromService <= recentWindowDays) current.recent30Count += 1;
         if (daysFromService >= 0 && daysFromService <= 60) current.recent60Count += 1;
         if (!current.lastSchedule || startMs > scheduleStartMs(current.lastSchedule)) {
@@ -715,7 +718,7 @@ export function scoreSong(song = {}, options = {}, context = {}) {
   } else {
     const daysSince = Number.isFinite(usage.lastUsedDays)
       ? usage.lastUsedDays
-      : Math.floor((Date.now() - new Date(`${usage.lastUsedAt}T00:00:00`).getTime()) / dayMs);
+      : calendarDaysBetween(usage.lastUsedAt,todayString());
     if (daysSince >= 180) {
       addPositive(Math.round(28 * rotationMultiplier), `No usado hace ${daysSince} días`);
     } else if (daysSince >= 120) {
@@ -790,7 +793,7 @@ export function scoreSong(song = {}, options = {}, context = {}) {
   const daysSince = usage.lastUsedAt
     ? (Number.isFinite(usage.lastUsedDays)
         ? usage.lastUsedDays
-        : Math.floor((Date.now() - new Date(`${usage.lastUsedAt}T00:00:00`).getTime()) / dayMs))
+        : calendarDaysBetween(usage.lastUsedAt,todayString()))
     : null;
   const usageForDisplay = {
     ...usage,

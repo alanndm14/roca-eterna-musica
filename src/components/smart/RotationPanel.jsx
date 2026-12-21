@@ -1,3 +1,4 @@
+import { Modal } from "../ui/Modal";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
@@ -181,7 +182,9 @@ export function RotationPanel({ summary, now, themeFilter, onSelectTheme, nextSc
     return [...byTheme.values()].sort((a,b) => b.uses-a.uses);
   },[rows]);
   const [frequency,setFrequency] = useState("all");
-  const { monthly, monthKeys, monthlyRepeats } = summary;
+  const { monthly, monthlyServices, monthKeys, monthlyRepeats } = summary;
+  const [cell,setCell]=useState(null);
+  const dates=monthlyServices.get(cell?.song.id)?.get(cell?.month) || [];
   const topUses = mostUsed.slice(0,5).reduce((sum,row) => sum + row.count, 0);
   const unused = rows.filter(({ count }) => count === 0)
     .sort((a, b) => Number(hasKeynoteReady(b.song)) - Number(hasKeynoteReady(a.song)) || a.song.title.localeCompare(b.song.title, "es"));
@@ -207,7 +210,7 @@ export function RotationPanel({ summary, now, themeFilter, onSelectTheme, nextSc
         </dl>
         <details className="mt-2 text-sm text-ink/65">
           <summary className="cursor-pointer py-1">Cómo se calcula</summary>
-          <p>Servicios con cantos de la selección sobre el total del periodo. De los cantos sin uso, {unused.filter(({song})=>hasKeynoteReady(song)).length} tienen Keynote listo. La mediana usa {countLabel(gapCount,"intervalo")} entre fechas distintas.</p>
+          <p>Servicios con cantos de la selección sobre el total del periodo. De los cantos sin uso, {unused.filter(({song})=>hasKeynoteReady(song)).length} tienen Keynote listo. El intervalo (GAP) es el número de días de calendario entre dos usos consecutivos. Dos servicios del mismo día suman dos usos y se muestran por separado. La mediana usa {countLabel(gapCount,"intervalo")} entre fechas distintas.</p>
         </details>
       </Card>
       {unresolvedCount > 0 ? <p className="text-sm text-ink/65">{unresolvedCount} {unresolvedCount === 1 ? "entrada sin vínculo claro" : "entradas sin vínculo claro"} con el repertorio en los servicios del periodo. Sus usos quedan fuera de los conteos.</p> : null}
@@ -239,7 +242,7 @@ export function RotationPanel({ summary, now, themeFilter, onSelectTheme, nextSc
             <option value="desc">Más cantados</option><option value="asc">Menos cantados</option>
           </select>}
         </div>
-        <p className="my-2 text-xs text-ink/65" role="status">{heatRows.length} de {rows.length} cantos. Usos por mes con servicios registrados. El tono más intenso indica tres o más usos. Un guion indica cero.</p>
+        <p className="my-2 text-xs text-ink/65" role="status">{heatRows.length} de {rows.length} cantos. Toca una cifra para ver los servicios del mes. Cada servicio cuenta una vez. El tono más intenso indica tres o más usos. Un guion indica cero.</p>
         <div className="max-h-96 overflow-auto">
           <table className="w-full text-sm"><thead className="sticky top-0 z-10 bg-white"><tr><th className="sticky left-0 bg-white px-2 text-left">Canto</th><th className="px-2">Total</th>{monthKeys.map(m => <th className="p-2" key={m}>{m.slice(5)}/{m.slice(2,4)}</th>)}</tr></thead>
             <tbody>{heatRows.slice(0,allRows ? undefined : 10).map(({song,count,lastSchedule,latest}) => <tr key={song.id}>
@@ -249,13 +252,23 @@ export function RotationPanel({ summary, now, themeFilter, onSelectTheme, nextSc
               </th>
               <td className="text-center font-bold text-ink">{count}</td>
               {monthKeys.map(m => { const n=monthly.get(song.id)?.[m] || 0;
-                return <td key={m} title={song.title+" · "+m+" · "+n} className="p-1 text-center"><span className={"block rounded-md p-2 "+(n>=3?"bg-amber-800 text-white":n===2?"bg-amber-300 text-zinc-950":n?"bg-amber-100 text-zinc-950":"bg-ink/5")}>{n || "—"}</span></td>;
+                return <td key={m} className="p-1 text-center">{n ? <button type="button" onClick={()=>setCell({song,month:m})}
+                  aria-label={song.title+" · "+m+" · "+n+" servicios"}
+                  className={"min-h-10 w-full rounded-md p-2 font-semibold "+(n>=3?"bg-amber-800 text-white":n===2?"bg-amber-300 text-zinc-950":"bg-amber-100 text-zinc-950")}>{n}</button> : "—"}</td>;
               })}</tr>)}</tbody>
           </table>
         </div>
         {!heatRows.length && <p className="py-3 text-sm text-ink/65">No hay cantos que coincidan con estos filtros.</p>}
         {heatRows.length > 10 && <Button variant="subtle" onClick={() => setAllRows(!allRows)}>{allRows ? "Mostrar menos" : "Ver todos (" + heatRows.length + ")"}</Button>}
       </Card>
+      <Modal title={cell?.song.title} open={Boolean(cell)} onClose={()=>setCell(null)} centered contentClassName="min-h-0 overflow-y-auto">
+        <p className="mb-3 text-sm text-ink dark:!text-white">{dates.length} servicios · {new Set(dates.map(s=>s.date)).size} fechas distintas</p>
+        {dates.map((service,i)=><div key={service.id || i} className="border-t border-ink/15 py-3 text-sm dark:border-white/15">
+          <strong>{scheduleLabel(service)}</strong> · {service.time || "Sin hora"}
+          {i>0 && <p>{service.date===dates[i-1].date ? "Mismo día" : calendarDaysBetween(dates[i-1].date,service.date)+" días desde el uso anterior"}</p>}
+        </div>)}
+        {cell && <Link className={songLinkClass} to={songPath(cell.song)}>Ver historial completo →</Link>}
+      </Modal>
       {monthlyRepeats.length > 0 && <Card>
         <h3 className="text-lg font-bold text-ink">Repeticiones en 30 días o menos · {monthlyRepeats.length}</h3>
         <p className="mt-1 text-sm text-ink/65">{monthlyRepeats.filter(r=>r.reason).length} de {monthlyRepeats.length} con motivo registrado</p>

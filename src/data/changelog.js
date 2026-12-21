@@ -1,7 +1,11 @@
-export const appVersion = "1.9.0";
-export const appBuildVersion = "1.0.52";
+export const appVersion = "1.9.1";
+export const appBuildVersion = "1.0.53";
 
 export const changelog = [
+  { version: "1.9.1", date: "2026-12-20", title: "Consulta por pasaje y rotación",
+    added: ["Preselección compartible en Repertorio", "Detalle de servicios al tocar un número del mapa mensual"],
+    changed: ["Programación reúne las sugerencias en el editor de servicio"],
+    fixed: ["Historial y estadísticas incluyen Jóvenes y cuentan una sola vez cada canto por servicio", "La fecha anterior se distingue de las repeticiones posteriores"], pending: [] },
   { version: "1.9.0", date: "2026-12-20", title: "Modo atril",
     added: ["Desliza para cambiar de canto, amplía con dos dedos y toca la partitura para ocultar los controles", "Acceso sin conexión a los últimos 12 servicios consultados y sus PDF disponibles", "Ensayar recuerda el último canto e intenta mantener la pantalla encendida"],
     changed: ["Compartir desde el servicio y descargar el PDF unido en Más opciones"], fixed: [], pending: [] },

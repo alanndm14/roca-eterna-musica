@@ -1,15 +1,12 @@
+import { useSongPlan } from "../hooks/useSongPlan";
+import { RotationHint, RotationHelp } from "../components/smart/RotationHint";
 import { OrderPreview, SongAlternatives } from "./OrderPreview";
-import { proximityLabel, songEntry, proposeOrder, typicalLength } from "../services/orderProposal";
+import { songEntry, proposeOrder, typicalLength } from "../services/orderProposal";
 import { doctrines } from "../data/theology";
-import { parseReference, loadPassage } from "../services/bible";
-import { indexLyrics } from "../services/lyricMatch";
-import pdfWords from "../data/pdfWords.json";
-import { servicePlan } from "../services/servicePlan";
 import { ServiceViews } from "../components/layout/ServiceViews";
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useRef } from "react";
-import { nearbyUses, previousUses, rotationLabel } from "../services/planning";
 import { isChristmasSong } from "../services/rotationStats";
 import { pdf } from "@react-pdf/renderer";
 import { ArrowDown, ArrowUp, CalendarDays, CheckCircle2, ClipboardCheck, Copy, Download, Edit3, Eye, FileText, Music2, Plus, Printer, Search, Sparkles, Trash2 } from "lucide-react";
@@ -34,7 +31,6 @@ import { getOutstandingSongFollowUps, reviewServiceSchedule } from "../services/
 import { getServiceTypeOptions, getWorshipLeaderOptions } from "../services/serviceOptions";
 import { resolveScheduleSongs } from "../services/scheduleSongSync";
 import { isPlannedSpecial, plannedServiceLabel, plannedServiceOptions, plannedSongLabel, plannedSongStatusLabel } from "../services/plannedSong";
-import { SmartCenter } from "./SmartCenter";
 import {
   SPECIAL_PROGRAM_TYPES,
   SPECIAL_SONG_POSITIONS,
@@ -120,29 +116,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [preview,setPreview] = useState(false);
-  const nearby = useMemo(()=>nearbyUses(schedules,schedule),[schedules,schedule.date,schedule.id]);
-  const latest = useMemo(() => previousUses(schedules, schedule), [schedules, schedule.date, schedule.id]);
-  const focusInput = schedule.sermonFocus?.trim() || "";
-  const reference = useMemo(() => parseReference(focusInput), [focusInput]);
-  const [loaded, setLoaded] = useState(null);
-  useEffect(() => {
-    if (!reference?.id) return;
-    let active = true;
-    const timer = setTimeout(async () => {
-      try {
-        const result = await loadPassage(reference);
-        if (active) setLoaded({reference, result});
-      } catch {
-        if (active) setLoaded({reference, result:{error:"No se pudo cargar el libro. Revisa tu conexión o pega el texto."}});
-      }
-    }, 180);
-    return () => { active = false; clearTimeout(timer); };
-  }, [reference]);
-  const passage = reference?.error ? reference : !reference ? null :
-    loaded?.reference === reference ? loaded.result : {loading:true};
-  const lyricIndex = useMemo(() => indexLyrics(songs,pdfWords), [songs]);
-  const plan = useMemo(() => servicePlan(songs, schedule, latest, passage, lyricIndex),
-    [songs, schedule.songs, focusInput, schedule.date, latest, passage, lyricIndex]);
+  const {nearby,latest,plan,passage,lyricIndex}=useSongPlan(songs,schedules,schedule);
   const guided = Boolean(schedule.sermonFocus?.trim()) && !songSearch.trim();
   const baseline = useRef(JSON.stringify(initialSchedule));
   const conflict = initialSchedule.id && baseline.current !== JSON.stringify(schedules.find(s => s.id === initialSchedule.id));
@@ -354,6 +328,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
           {canPropose && <Button className="mb-2 w-full" onClick={()=>{setRequested(null);setPreview(true);requestAnimationFrame(()=>jumpTo("search"));}}>
             <Sparkles size={16}/>{schedule.songs.length ? "Completar orden" : "Sugerir orden"}
           </Button>}
+          <RotationHelp date={schedule.date}/>
           <Input aria-label="Buscar canto" onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} value={songSearch} onChange={(event) => setSongSearch(event.target.value)} placeholder="Nombre, tema, tono o categoría" />
           {guided && !passage?.error && <details className="mt-2 text-xs text-ink dark:!text-white">
             <summary className="cursor-pointer font-semibold">Cómo se eligen</summary>
@@ -381,7 +356,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                   <span>
                     <span className="block font-semibold text-ink">{song.title}</span>
                     {guided && plan.hasMatches && <span className="block text-xs font-semibold text-ink dark:!text-white">{suggestion?.reason}</span>}
-                    {schedule.date && <span className={"block text-xs font-bold " + (nearby.has(song.id) ? "text-red-700 dark:text-red-300" : rotationLabel(latest.get(song.id))[1])}>{!nearby.has(song.id) && latest.get(song.id)?.days > 90 ? "En descanso · " : ""}{proximityLabel(nearby.get(song.id)) || rotationLabel(latest.get(song.id))[0]}</span>}
+                    {schedule.date && <RotationHint use={latest.get(song.id)} nearby={nearby.get(song.id)} />}
                     <span className="text-xs text-ink/55">{song.mainTheme || "Sin tema"} · {capoText}</span>
                     {getOutstandingSongFollowUps(song.id, schedules, schedule).length ? <span className="mt-1 block text-xs font-bold text-amber-700 dark:text-amber-300">Tiene un pendiente del uso anterior</span> : null}
                   </span>
@@ -445,9 +420,7 @@ function ScheduleForm({ initialSchedule, songs, schedules, settings, onSubmit, o
                 <Input aria-label={"Título del canto " + (index+1)} className="font-semibold" value={song.titleSnapshot} onChange={event => updateSong(index,"titleSnapshot",event.target.value)} />
                 <Textarea className="!min-h-11 resize-y" rows={song.notes?.length > 44 ? 2 : 1} aria-label={"Notas del canto " + (index+1)} value={song.notes || ""} onChange={event => updateSong(index,"notes",event.target.value)} placeholder="Notas del canto" />
                 {(nearby.has(song.songId) || latest.get(song.songId)?.days <= 30) && <div className="col-span-full space-y-2">
-                  {nearby.has(song.songId) ?
-                    <p className="text-sm font-bold text-red-700 dark:text-red-300">Repetición · {proximityLabel(nearby.get(song.songId))}</p> :
-                    <p className={"text-sm font-bold " + rotationLabel(latest.get(song.songId))[1]}>{rotationLabel(latest.get(song.songId))[0]} · {latest.get(song.songId).date}</p>}
+                  <RotationHint use={latest.get(song.songId)} nearby={nearby.get(song.songId)} />
                   <Select aria-label={"Motivo de repetición de " + song.titleSnapshot} value={song.repeatReason || ""} onChange={e => updateSong(index,"repeatReason",e.target.value)}>
                     <option value="">Motivo de repetición (opcional)</option>
                     {["Predicación","Aprendizaje","Petición pastoral","Continuidad de serie","Evento especial","Otro"].map(reason => <option key={reason}>{reason}</option>)}
@@ -840,7 +813,8 @@ export function Schedules() {
   const [programPreviewTitle, setProgramPreviewTitle] = useState("Programa especial");
   const [tab, setTab] = useState(() => savedNavigation.tab || "calendar");
   const [selectedScheduleId, setSelectedScheduleId] = useState(() => searchParams.get("schedule") || savedNavigation.scheduleId || "");
-  const [activeScheduleWorkspaceTab, setActiveScheduleWorkspaceTab] = useState(() => searchParams.get("tab") === "asistente" ? "assistant" : searchParams.get("tab") === "programa" ? "program" : savedNavigation.workspaceTab || "program");
+  const [activeScheduleWorkspaceTab,setActiveScheduleWorkspaceTab]=useState(()=>
+    !searchParams.has("tab") && ["review","followup"].includes(savedNavigation.workspaceTab) ? savedNavigation.workspaceTab : "program");
   const [selectedDate, setSelectedDate] = useState(() => {
     const requestedDate = searchParams.get("date");
     if (requestedDate) return requestedDate;
@@ -862,7 +836,7 @@ export function Schedules() {
     const scheduleId = searchParams.get("schedule");
     const requestedTab = searchParams.get("tab");
     if (requestedTab === "programa") setActiveScheduleWorkspaceTab("program");
-    if (requestedTab === "asistente") setActiveScheduleWorkspaceTab("assistant");
+
     if (scheduleId) {
       const schedule = schedules.find((item) => item.id === scheduleId);
       if (!schedule?.date) return;
@@ -906,8 +880,7 @@ export function Schedules() {
     const next = new URLSearchParams(searchParams);
     next.delete("date");
     next.set("schedule", schedule.id);
-    if (workspaceTab === "assistant") next.set("tab", "asistente");
-    else next.delete("tab");
+    next.delete("tab");
     setSearchParams(next, { replace: true });
   };
 
@@ -915,8 +888,7 @@ export function Schedules() {
     setActiveScheduleWorkspaceTab(workspaceTab);
     const next = new URLSearchParams(searchParams);
     if (selectedScheduleId) next.set("schedule", selectedScheduleId);
-    if (workspaceTab === "assistant") next.set("tab", "asistente");
-    else next.delete("tab");
+    next.delete("tab");
     setSearchParams(next, { replace: true });
   };
 
@@ -976,14 +948,6 @@ export function Schedules() {
     const date = tab === "calendar" ? selectedDate || todayString() : todayString();
     setEditingSchedule(null);
     setNewScheduleDraft({ ...blankSchedule, date });
-  };
-  const openSmartScheduleCreator = () => {
-    setSelectedScheduleId("");
-    setActiveScheduleWorkspaceTab("assistant");
-    const next = new URLSearchParams(searchParams);
-    next.delete("schedule");
-    next.set("tab", "asistente");
-    setSearchParams(next, { replace: true });
   };
   const openNewPlannedSong = () => {
     const plannedDate = tab === "calendar" ? selectedDate || todayString() : todayString();
@@ -1083,17 +1047,13 @@ export function Schedules() {
       <ServiceViews schedule={selectedSchedule || (tab === "calendar" && visibleSchedules.length ? visibleSchedules.find(s => s.id === nextAvailableSchedule?.id) || visibleSchedules[0] : nextAvailableSchedule)} />
       <Card>
           {canEdit || isAdmin ? (
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <div className="flex w-full flex-wrap gap-2">
               {canEdit ? (
                 <Button className="col-span-full" onClick={openNewSchedule} data-tour="schedule-new">
                   <Plus className="h-4 w-4" />
                   Nueva programación
                 </Button>
               ) : null}
-              <Button variant="subtle" className="!px-2" onClick={openSmartScheduleCreator}>
-                <Sparkles className="h-4 w-4" />
-                Sugerir cantos
-              </Button>
               {canEdit ? (
                 <Button variant="subtle" className="!px-2" onClick={openNewPlannedSong}>
                   <Music2 className="h-4 w-4" />
@@ -1111,12 +1071,9 @@ export function Schedules() {
           ].map(([value, label]) => (
             <Button
               key={value}
-              variant={tab === value && !(value === "calendar" && activeScheduleWorkspaceTab === "assistant" && !selectedSchedule) ? "primary" : "secondary"}
+              variant={tab === value ? "primary" : "secondary"}
               onClick={() => {
                 setTab(value);
-                if (value === "calendar" && activeScheduleWorkspaceTab === "assistant" && !selectedSchedule) {
-                  setActiveScheduleWorkspaceTab("program");
-                }
               }}
             >
               {label}
@@ -1129,7 +1086,7 @@ export function Schedules() {
         </div>
       </Card>
 
-      {tab === "calendar" && !(activeScheduleWorkspaceTab === "assistant" && !selectedSchedule) ? (
+      {tab === "calendar" ? (
         <div className="grid gap-5 xl:grid-cols-[1fr_420px]">
           <MonthCalendar schedules={searchedSchedules} plannedNewSongs={searchedPlannedNewSongs} selectedDate={selectedDate} onSelectDate={date => {
             setSelectedDate(date);
@@ -1260,7 +1217,6 @@ export function Schedules() {
               <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
                 {[
                   ["program", "Programa", FileText],
-                  ["assistant", "Asistente", Sparkles],
                   ["review", "Revisión", ClipboardCheck],
                   ["followup", "Seguimiento", CheckCircle2]
                 ].map(([value, label, Icon]) => (
@@ -1297,9 +1253,7 @@ export function Schedules() {
             />
           ) : null}
 
-          {activeScheduleWorkspaceTab === "assistant" ? (
-            <SmartCenter embedded scheduleId={selectedSchedule.id} initialDate={selectedSchedule.date || selectedDate} />
-          ) : null}
+
 
           {activeScheduleWorkspaceTab === "review" && selectedReview ? (
             <ServiceReviewPanel review={selectedReview} />
@@ -1314,8 +1268,7 @@ export function Schedules() {
             />
           ) : null}
         </section>
-      ) : activeScheduleWorkspaceTab === "assistant" ? (
-        <SmartCenter embedded initialDate={selectedDate} />
+
       ) : null}
 
       <Modal open={Boolean(newScheduleDraft) || Boolean(editingSchedule)} title={editingSchedule ? "Editar programación" : "Nueva programación"} onClose={closeModal} wide>

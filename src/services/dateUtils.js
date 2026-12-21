@@ -85,7 +85,7 @@ export const formatScheduleDateWithService = (schedule = {}) => {
 export const getScheduleStartDate = (schedule = {}) => {
   if (!schedule?.date) return null;
   const time = schedule.time || getDefaultServiceTime(schedule);
-  const date = new Date(`${schedule.date}T${time}:00`);
+  const date = new Date(`${schedule.date}T${time.length===5 ? time+":00" : time}`);
   return Number.isNaN(date.getTime()) ? null : date;
 };
 

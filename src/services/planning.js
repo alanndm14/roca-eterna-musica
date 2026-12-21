@@ -1,19 +1,16 @@
-function validService(service,current) {
-  return !(current.id && current.id === service.id) && service.date &&
-    !service.deleted && service.active !== false && !service.relatedEntityDeleted &&
-    !/^(cancelad[oa]|cancelled|canceled|suspendid[ao])$/i.test(service.status?.trim());
-}
+import {resolveServices} from "./songHistory.js";
+import {calendarDaysBetween} from "./rotationStats.js";
+import {getScheduleStartDate,getEstimatedServiceEndDate} from "./dateUtils.js";
 
 // Check both directions when editing a service between two scheduled weeks.
-export function nearbyUses(schedules,current) {
+export function nearbyUses(schedules,current,songs=[]) {
   const nearby = new Map();
   if (!current.date) return nearby;
-  for (const service of schedules) {
-    if (!validService(service,current)) continue;
-    const offset = Math.round((Date.parse(service.date)-Date.parse(current.date))/86400000);
+  for (const {schedule:service,songIds} of resolveServices(songs,schedules)) {
+    if (current.id && current.id===service.id) continue;
+    const offset = calendarDaysBetween(current.date,service.date);
     if (!(Math.abs(offset)<=7)) continue;
-    for (const {songId} of service.songs || []) {
-      if (!songId) continue;
+    for (const songId of songIds) {
       const days=nearby.get(songId) || new Set();
       days.add(offset);
       nearby.set(songId,days);
@@ -22,14 +19,20 @@ export function nearbyUses(schedules,current) {
   return nearby;
 }
 
-export function previousUses(schedules, current) {
+export function previousUses(schedules, current, songs=[], now=new Date()) {
   const latest = new Map();
   if (!current.date) return latest;
-  for (const service of schedules) {
-    if (!validService(service,current) || service.date > current.date) continue;
-    for (const entry of service.songs || []) {
-      if (!entry.songId || latest.get(entry.songId)?.date >= service.date) continue;
-      latest.set(entry.songId, { date: service.date, days: Math.round((Date.parse(current.date)-Date.parse(service.date))/86400000) });
+  for (const {schedule:service,songIds} of resolveServices(songs,schedules)) {
+    if ((current.id && current.id===service.id) || service.date>current.date) continue;
+    const start=getScheduleStartDate(service);
+    const end=getEstimatedServiceEndDate(service);
+    if (!start || !end) continue;
+    if (service.date===current.date && current.time && start>getScheduleStartDate(current)) continue;
+    for (const id of songIds) {
+      const previous=latest.get(id);
+      if (previous && previous.start>=start) continue;
+      latest.set(id,{date:service.date,days:calendarDaysBetween(service.date,current.date),
+        start,planned:end>now,service});
     }
   }
   return latest;

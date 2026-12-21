@@ -8,7 +8,7 @@ import { SongExternalLinks } from "../components/ui/SongExternalLinks";
 import { StatCard } from "../components/ui/StatCard";
 import { useAuth } from "../hooks/useAuth";
 import { useMusicData } from "../hooks/useMusicData";
-import { formatDate, getCurrentOrNextSchedule, getEstimatedServiceEndDate, getScheduleStartDate, getServiceDisplayLabel, isCountableSchedule, todayString } from "../services/dateUtils";
+import { formatDate, getCurrentOrNextSchedule, getEstimatedServiceEndDate, getScheduleStartDate, getServiceDisplayLabel, todayString } from "../services/dateUtils";
 import { getSongPdfUrl, getSongSpotifyUrl, getSongYoutubeUrl, normalizeSearchText } from "../services/songUtils";
 import { diagnosePushNotifications, enablePushNotificationsForUser, ensurePushBroadcastSubscription, getCurrentPushTokenForUser } from "../services/pushNotifications";
 import { AndroidNotificationPermissionWizard } from "../components/notifications/AndroidNotificationPermissionWizard";
@@ -17,7 +17,7 @@ import { isAndroidDevice } from "../services/notificationDevice";
 import { resolveScheduleSongs } from "../services/scheduleSongSync";
 import { isPlannedSpecial, plannedSongLabel } from "../services/plannedSong";
 
-const currentMonth = () => todayString().slice(0, 7);
+import { getRecordedSongUsage } from "../services/songHistory";
 const formatRemaining = (schedule, now = new Date()) => {
   const start = getScheduleStartDate(schedule);
   if (!start) return "--";
@@ -38,23 +38,12 @@ const formatRemaining = (schedule, now = new Date()) => {
   return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
 };
 
-const getMonthlyTopSongs = (schedules = []) => {
-  const month = currentMonth();
-  const today = todayString();
-  const counts = new Map();
-  (Array.isArray(schedules) ? schedules : [])
-    .filter((schedule) => isCountableSchedule(schedule) && schedule?.date?.startsWith(month) && schedule.date <= today)
-    .forEach((schedule) => {
-      (schedule.songs || []).forEach((entry) => {
-        const key = entry.songId || entry.titleSnapshot;
-        if (!key) return;
-        const current = counts.get(key) || { title: entry.titleSnapshot || "Canto", count: 0 };
-        current.count += 1;
-        counts.set(key, current);
-      });
-    });
-
-  return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 3);
+const getMonthlyTopSongs = (songs, schedules, now) => {
+  const month = todayString(now).slice(0, 7);
+  const usage = getRecordedSongUsage(songs, schedules.filter(s => s.date?.startsWith(month)), now);
+  return songs.filter(song => usage.has(song.id))
+    .map(song => ({ title: song.title, count: usage.get(song.id).count }))
+    .sort((a, b) => b.count - a.count).slice(0, 3);
 };
 
 const plannedTypeMatchesSchedule = (plannedType = "", schedule = {}) => {
@@ -102,7 +91,7 @@ export function Dashboard() {
   const upcoming = useMemo(() => getCurrentOrNextSchedule(schedules, now), [schedules, now]);
   const missingPdfLinks = songs.filter((song) => !getSongPdfUrl(song)).length;
   const keynotePending = songs.filter((song) => song.keynoteReviewStatus !== "completado").length;
-  const monthTopSongs = getMonthlyTopSongs(schedules);
+  const monthTopSongs = getMonthlyTopSongs(songs, schedules, now);
   const topDetail = monthTopSongs.length
     ? monthTopSongs.map((song) => `${song.title} (${song.count})`).join(", ")
     : "Sin datos este mes";

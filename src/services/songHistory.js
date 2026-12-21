@@ -12,7 +12,7 @@ export function isActiveService(schedule) {
     && !schedule.relatedEntityDeleted && !cancelledStatuses.has(normalizeSearchText(schedule.status)));
 }
 
-export function getRecordedServices(songs, schedules, now = new Date()) {
+export function resolveServices(songs, schedules) {
   const byId = new Map(songs.map((song) => [song.id, song]));
   const idsByTitle = new Map();
   songs.forEach((song) => {
@@ -21,19 +21,37 @@ export function getRecordedServices(songs, schedules, now = new Date()) {
     idsByTitle.set(title, idsByTitle.has(title) ? null : song.id);
   });
 
-  return getPastSchedules(schedules, now, { includeYouth: true })
+  // Verified historical names. Prefer explicit IDs and current titles.
+  for (const [oldName, currentName] of [
+    ["consumado en la cruz", "consumado todo en la cruz"],
+    ["sublime gracia", "sublime gracia (ya libre soy)"]
+  ]) {
+    if (!idsByTitle.has(oldName)) idsByTitle.set(oldName, idsByTitle.get(currentName));
+  }
+  const seen = new Set();
+  return schedules
     .filter(isActiveService)
+    .filter(schedule=>{
+      if (!schedule.id) return true;
+      if (seen.has(schedule.id)) return false;
+      seen.add(schedule.id);
+      return true;
+    })
     .map((schedule) => {
       const songIds = new Set();
       const unresolved = new Set();
       for (const entry of schedule.songs || []) {
         const title = titleKey(entry.titleSnapshot || entry.title);
-        const id = byId.get(entry.songId)?.id || idsByTitle.get(title);
-        if (id) songIds.add(id);
+        const id = byId.get(entry.songId)?.id ?? idsByTitle.get(title) ?? (songs.length ? null : entry.songId);
+        if (id != null && id!=="") songIds.add(id);
         else unresolved.add(entry.songId || title);
       }
       return { schedule, songIds, unresolvedCount: unresolved.size };
     });
+}
+
+export function getRecordedServices(songs,schedules,now=new Date()) {
+  return resolveServices(songs,getPastSchedules(schedules,now,{includeYouth:true}));
 }
 
 export function getRecordedSongUsage(songs, schedules, now = new Date()) {

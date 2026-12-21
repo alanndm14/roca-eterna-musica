@@ -47,6 +47,7 @@ export function summarizeRotation(songs, services, { startDate, serviceLabel }) 
   const otherGaps = [];
   const monthKeys = [...new Set(selectedServices.map(({schedule}) => schedule.date.slice(0,7)))].sort();
   const monthly = new Map();
+  const monthlyServices = new Map();
   const monthlyRepeats = [];
 
   services.forEach(({ schedule, songIds }) => {
@@ -74,6 +75,10 @@ export function summarizeRotation(songs, services, { startDate, serviceLabel }) 
       hasMatch = true;
       const month = schedule.date.slice(0,7);
       if (!monthly.has(id)) monthly.set(id, {});
+      if (!monthlyServices.has(id)) monthlyServices.set(id,new Map());
+      const dates=monthlyServices.get(id);
+      if (!dates.has(month)) dates.set(month,[]);
+      dates.get(month).push(schedule);
       const months = monthly.get(id);
       months[month] = (months[month] || 0) + 1;
     }
@@ -102,7 +107,7 @@ export function summarizeRotation(songs, services, { startDate, serviceLabel }) 
   const middle = Math.floor(gaps.length / 2);
 
   return {
-    rows, uses, servicesWithMatches, serviceCount: selectedServices.length, monthly, monthKeys, monthlyRepeats,
+    rows, uses, servicesWithMatches, serviceCount: selectedServices.length, monthlyServices, monthly, monthKeys, monthlyRepeats,
     unresolvedCount: selectedServices.reduce((sum, service) => sum + service.unresolvedCount, 0),
     distinct: rows.filter(({ count }) => count > 0).length,
     sameDay: sameDay.reverse(),

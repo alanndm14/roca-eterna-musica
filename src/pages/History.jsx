@@ -1,3 +1,5 @@
+import {getRecordedServices} from "../services/songHistory";
+import {getRotationServiceLabel} from "../services/rotationStats";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronUp, Download, LayoutGrid, List, RotateCcw } from "lucide-react";
@@ -10,7 +12,7 @@ import { ServiceReviewPanel } from "../components/smart/ServiceReviewPanel";
 import { ServiceFollowUpPanel } from "../components/smart/ServiceFollowUpPanel";
 import { useAuth } from "../hooks/useAuth";
 import { useMusicData } from "../hooks/useMusicData";
-import { formatDate, formatScheduleDateWithService, getPastSchedules, getServiceDisplayLabel } from "../services/dateUtils";
+import { formatDate, todayString } from "../services/dateUtils";
 import { isNoteworthySongFollowUp, reviewServiceSchedule } from "../services/songScoring";
 
 const csvEscape = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
@@ -29,7 +31,7 @@ export function History() {
   const [songCountFilter, setSongCountFilter] = useState("all");
   const [sort, setSort] = useState("desc");
   const [expandedScheduleId, setExpandedScheduleId] = useState("");
-  const past = getPastSchedules(schedules).filter((schedule) => !schedule.deleted && (schedule.status === "realizado" || schedule.date));
+  const past = getRecordedServices(songs,schedules).map(row=>row.schedule);
   const pastPending = useMemo(() => past
     .map((schedule) => ({ schedule, review: reviewServiceSchedule(schedule, songs, schedules) }))
     .filter((item) => item.review.score < 100)
@@ -41,12 +43,12 @@ export function History() {
     return map;
   }, [past, schedules, songs]);
   const getReviewForSchedule = (schedule) => scheduleReviews.get(schedule.id || `${schedule.date}-${schedule.time}`) || reviewServiceSchedule(schedule, songs, schedules);
-  const serviceTypes = [...new Set(past.map((schedule) => schedule.serviceType || getServiceDisplayLabel(schedule)).filter(Boolean))];
+  const serviceTypes = [...new Set(past.map((schedule) => getRotationServiceLabel(schedule)).filter(Boolean))];
   const leaders = [...new Set(past.map((schedule) => schedule.leader).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     const list = past.filter((schedule) => {
-      const service = getServiceDisplayLabel(schedule);
+      const service = getRotationServiceLabel(schedule);
       const review = scheduleReviews.get(schedule.id || `${schedule.date}-${schedule.time}`) || { score: 0 };
       const songCount = (schedule.songs || []).length;
       const text = [
@@ -106,7 +108,7 @@ export function History() {
       ["fecha", "servicio", "hora", "lider_de_adoracion", "cantos_en_orden", "tonos", "capo", "notas_por_canto", "notas_generales", "estado_interno", "creado_por", "actualizado_por"],
       ...filtered.map((schedule) => [
         schedule.date,
-        getServiceDisplayLabel(schedule),
+        getRotationServiceLabel(schedule),
         schedule.time || "",
         schedule.leader || "",
         (schedule.songs || []).map((song, index) => `${index + 1}. ${song.titleSnapshot}`).join(" | "),
@@ -123,7 +125,7 @@ export function History() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `historial-programaciones-roca-eterna-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `historial-programaciones-roca-eterna-${todayString()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -201,7 +203,7 @@ export function History() {
             <Card key={scheduleKey}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <h2 className="text-lg font-bold text-ink">{formatScheduleDateWithService(schedule)}</h2>
+                  <h2 className="text-lg font-bold text-ink">{formatDate(schedule.date)} · {getRotationServiceLabel(schedule)}</h2>
                   <p className="mt-1 text-sm text-ink/55">{schedule.time || "Sin hora"} · {schedule.leader || "Sin líder de adoración"} · {(schedule.songs || []).length} cantos</p>
                   <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
                     <span className="rounded-full bg-brass/12 px-3 py-1 text-brass">Preparación {review.score}%</span>
@@ -247,7 +249,7 @@ export function History() {
                   {filtered.map((schedule) => (
                     <tr key={schedule.id} className="border-t border-ink/10">
                       <td className="px-3 py-3 font-semibold text-ink">{formatDate(schedule.date)}</td>
-                      <td className="px-3 py-3 text-ink/60">{getServiceDisplayLabel(schedule)}</td>
+                      <td className="px-3 py-3 text-ink/60">{getRotationServiceLabel(schedule)}</td>
                       <td className="px-3 py-3 text-ink/60">{schedule.leader || "--"}</td>
                       <td className="px-3 py-3 text-ink/70">{(schedule.songs || []).map((song) => song.titleSnapshot).join(", ")}</td>
                     </tr>
@@ -269,7 +271,7 @@ export function History() {
           <div className="mt-4 space-y-3">
             {pastPending.length ? pastPending.map(({ schedule, review }) => (
               <button key={schedule.id || `${schedule.date}-${schedule.time}`} type="button" onClick={() => setExpandedScheduleId(schedule.id || `${schedule.date}-${schedule.time}`)} className="w-full rounded-2xl bg-ink/5 p-3 text-left transition hover:bg-brass/10">
-                <p className="font-bold text-ink">{formatScheduleDateWithService(schedule)}</p>
+                <p className="font-bold text-ink">{formatDate(schedule.date)} · {getRotationServiceLabel(schedule)}</p>
                 <p className="mt-1 text-sm text-ink/55">Preparación {review.score}%</p>
                 <ul className="mt-2 space-y-1 text-xs font-semibold text-ink/60">
                   {(review.groups || []).slice(0, 3).map((group) => <li key={group.title}>{group.title}: {group.items.length}</li>)}

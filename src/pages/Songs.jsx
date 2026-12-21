@@ -1,3 +1,4 @@
+import { RepertoireConsult } from "./RepertoireConsult";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CalendarDays, Download, Edit3, FileDown, FileText, Music2, Plus, Search, X } from "lucide-react";
@@ -852,6 +853,7 @@ export function Songs() {
           <h2 className="text-lg font-bold text-ink">{filteredSongs.length === songs.length ? songs.length : filteredSongs.length + " de " + songs.length} cantos</h2>
           {canEdit && <Button onClick={() => setIsAdding(true)} data-tour="song-add"><Plus size={16}/>Agregar canto</Button>}
         </div>
+        <RepertoireConsult songs={songs} schedules={schedules} uid={profile?.uid} initial={new URLSearchParams(location.search).has("consulta")}/>
         <details className="mt-2">
           <summary className="w-fit cursor-pointer py-2 text-sm font-semibold text-ink/70">Descargas</summary>
           <div className="flex flex-wrap gap-2">

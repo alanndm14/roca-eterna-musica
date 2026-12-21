@@ -1,8 +1,8 @@
 import { normalizeSearchText } from "./songUtils";
-import { buildUsageIndex, songHasListeningLink, songHasPdf } from "./songScoring";
-import { isCountableSchedule } from "./dateUtils";
+import { songHasListeningLink, songHasPdf } from "./songScoring";
+import { todayString } from "./dateUtils";
 
-const currentMonth = () => new Date().toISOString().slice(0, 7);
+import { getRecordedSongUsage } from "./songHistory";
 
 export function getPreparationGaps(songs = []) {
   const total = Math.max(1, songs.length);
@@ -30,27 +30,24 @@ export function getPreparationGaps(songs = []) {
 }
 
 export function getRepertoireInsights(songs = [], schedules = []) {
-  const usageIndex = buildUsageIndex(schedules);
-  const month = currentMonth();
+  const now = new Date();
+  const usage = getRecordedSongUsage(songs, schedules, now);
+  const month = todayString(now).slice(0, 7);
+  const monthly = getRecordedSongUsage(songs, schedules.filter(s => s.date?.startsWith(month)), now);
   const themeCounts = new Map();
-  const categoryCounts = new Map();
-  schedules
-    .filter((schedule) => isCountableSchedule(schedule) && String(schedule.date || "").startsWith(month))
-    .forEach((schedule) => (schedule.songs || []).forEach((entry) => {
-      const song = songs.find((item) => item.id === entry.songId);
-      if (!song) return;
-      const theme = song.mainTheme || "Sin tema";
-      const category = song.category || "Sin categoría";
-      themeCounts.set(theme, (themeCounts.get(theme) || 0) + 1);
-      categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1);
-    }));
+  for (const song of songs) {
+    const count = monthly.get(song.id)?.count;
+    if (!count) continue;
+    const theme = song.mainTheme || "Sin tema";
+    themeCounts.set(theme, (themeCounts.get(theme) || 0) + count);
+  }
 
-  const readyForgotten = songs.filter((song) => song.keynoteReviewStatus === "completado" && !(usageIndex.usage.get(song.id)?.lastUsedAt));
+  const readyForgotten = songs.filter((song) => song.keynoteReviewStatus === "completado" && !usage.has(song.id));
   const hymnsReady = songs.filter((song) => normalizeSearchText(song.category).includes("himno") && song.keynoteReviewStatus === "completado");
   const missingYoutube = songs.filter((song) => !songHasListeningLink(song));
   const missingPdf = songs.filter((song) => !songHasPdf(song));
   const seasonalChristmas = songs.filter((song) => [song.category, song.mainTheme, ...(song.otherThemes || [])].some((value) => normalizeSearchText(value).includes("navidad")));
-  const overused = songs.filter((song) => (usageIndex.usage.get(song.id)?.monthCount || 0) >= 3);
+  const overused = songs.filter((song) => (monthly.get(song.id)?.count || 0) >= 3);
   const topTheme = [...themeCounts.entries()].sort((a, b) => b[1] - a[1])[0];
 
   return [
