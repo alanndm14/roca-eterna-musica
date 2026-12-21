@@ -1,7 +1,9 @@
-export const appVersion = "1.9.1";
-export const appBuildVersion = "1.0.53";
+export const appVersion = "1.9.2";
+export const appBuildVersion = "1.0.54";
 
 export const changelog = [
+  { version: "1.9.2", date: "2026-12-21", title: "Rotación del repertorio",
+    added: [], changed: ["Los servicios de Jóvenes quedan fuera del historial de uso, las estadísticas y las sugerencias de programación."], fixed: [], pending: [] },
   { version: "1.9.1", date: "2026-12-20", title: "Consulta por pasaje y rotación",
     added: ["Preselección compartible en Repertorio", "Detalle de servicios al tocar un número del mapa mensual"],
     changed: ["Programación reúne las sugerencias en el editor de servicio"],

@@ -1,4 +1,4 @@
-import { getPastSchedules } from "./dateUtils.js";
+import { getPastSchedules, isCountableSchedule } from "./dateUtils.js";
 import { normalizeSearchText, stripAccents } from "./songUtils.js";
 
 const cancelledStatuses = new Set(["cancelado", "cancelada", "canceled", "cancelled", "suspendido", "suspendida"]);
@@ -8,7 +8,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 const titleKey = (title) => stripAccents(title || "").trim().toLowerCase();
 
 export function isActiveService(schedule) {
-  return Boolean(schedule?.date && !schedule.deleted && schedule.active !== false
+  return Boolean(schedule?.date && isCountableSchedule(schedule) && !schedule.deleted && schedule.active !== false
     && !schedule.relatedEntityDeleted && !cancelledStatuses.has(normalizeSearchText(schedule.status)));
 }
 
@@ -51,7 +51,7 @@ export function resolveServices(songs, schedules) {
 }
 
 export function getRecordedServices(songs,schedules,now=new Date()) {
-  return resolveServices(songs,getPastSchedules(schedules,now,{includeYouth:true}));
+  return resolveServices(songs,getPastSchedules(schedules,now));
 }
 
 export function getRecordedSongUsage(songs, schedules, now = new Date()) {
