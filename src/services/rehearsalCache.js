@@ -22,6 +22,20 @@ export async function cachedScore(url) {
   catch { return null; }
 }
 
+export async function downloadCachedScore(url,title="Partitura") {
+  const response=await cachedScore(url);
+  if (!response) throw Error("PDF no guardado");
+  const blob=await response.blob();
+  const name=String(title || "Partitura").replace(/[\\/:*?"<>|]/g,"-").trim() || "Partitura";
+  const href=URL.createObjectURL(blob);
+  const anchor=document.createElement("a");
+  anchor.href=href;
+  anchor.download=/\.pdf$/i.test(name) ? name : name+".pdf";
+  document.body.append(anchor);
+  try {anchor.click();}
+  finally {anchor.remove();setTimeout(()=>URL.revokeObjectURL(href),30000);}
+}
+
 async function retrieve(url,refresh) {
   const cached = await cachedScore(url);
   if (cached && (!refresh || !navigator.onLine || Date.now()-(checked.get(url)||0)<60000))

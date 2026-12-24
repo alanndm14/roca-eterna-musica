@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CloudOff, CloudDownload, CheckCircle2 } from "lucide-react";
 import { cachedScore, readShelf, saveSnapshot, scoreBlob, scoreUrl, snapshotService } from "../../services/rehearsalCache";
 import { Rehearsal } from "./Rehearsal";
+import { hasOfflineScoreWorker, verifyScoreReadable } from "../../services/scoreRenderer";
 import { Button } from "../ui/Button";
 
 export function Availability({uid,schedule,songs,showKey,label,storageKey}) {
@@ -22,17 +23,39 @@ export function Availability({uid,schedule,songs,showKey,label,storageKey}) {
       }));
       if (stopped || run!==id) return;
       const count=results.filter(Boolean).length;
-      if (!saved || !navigator.serviceWorker?.controller) setStatus("Acceso sin conexión no confirmado");
-      else setStatus(count===songs.length ? "Disponible sin conexión" : "Orden y "+count+" de "+songs.length+" PDF sin conexión");
+      if (!saved || !navigator.serviceWorker?.controller) {
+        setStatus("Acceso sin conexión no confirmado");return;
+      }
+      if (count!==songs.length) {
+        setStatus("Orden y "+count+" de "+songs.length+" PDF sin conexión");return;
+      }
+      setStatus("Comprobando el visor de PDF…");
+      const workerReady=await hasOfflineScoreWorker();
+      let readable=workerReady;
+      if (workerReady) {
+        // Verify the stored bytes rather than a new online download. Serial
+        // rendering keeps mobile memory use low.
+        for (const song of songs) {
+          if (stopped || run!==id) return;
+          try {
+            const response=await cachedScore(scoreUrl(song));
+            if (!response || !await verifyScoreReadable(await response.blob())) {readable=false;break;}
+          } catch {readable=false;break;}
+        }
+      }
+      if (stopped || run!==id) return;
+      setStatus(readable ? "Disponible sin conexión" : "PDF guardados · visor sin conexión no confirmado");
     };
     const visible=()=>{if (document.visibilityState==="visible") prepare();};
     prepare();
     window.addEventListener("online",prepare);
+    window.addEventListener("offline",prepare);
     navigator.serviceWorker?.addEventListener("controllerchange",prepare);
     document.addEventListener("visibilitychange",visible);
     return ()=>{
       stopped=true;
       window.removeEventListener("online",prepare);
+      window.removeEventListener("offline",prepare);
       document.removeEventListener("visibilitychange",visible);
       navigator.serviceWorker?.removeEventListener("controllerchange",prepare);
     };

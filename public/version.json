@@ -1,13 +1,13 @@
 {
-  "version": "1.0.58",
-  "displayVersion": "2.0.3",
-  "buildVersion": "1.0.58",
-  "releaseId": "2026-12-24-musica-203",
+  "version": "1.0.59",
+  "displayVersion": "2.0.4",
+  "buildVersion": "1.0.59",
+  "releaseId": "2026-12-24-musica-204",
   "date": "2026-12-24",
   "critical": false,
   "silent": false,
   "changes": [
-    "Comprobar conexión de archivos desde Ajustes → Repertorio.",
-    "La subida de archivos utiliza permisos automáticos de la cuenta institucional."
+    "Comprobación real del visor de partituras sin conexión.",
+    "Descarga directa de la copia guardada si el visor falla."
   ]
 }
