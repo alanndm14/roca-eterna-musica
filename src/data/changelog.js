@@ -1,7 +1,9 @@
-export const appVersion = "2.0.2";
-export const appBuildVersion = "1.0.57";
+export const appVersion = "2.0.3";
+export const appBuildVersion = "1.0.58";
 
 export const changelog = [
+  {version:"2.0.3",date:"2026-12-24",title:"Mantenimiento más fácil",
+    added:["Comprobar conexión de archivos desde Ajustes → Repertorio."],changed:["PDFs, portadas y guías usan la cuenta institucional y permisos automáticos, sin token personal de renovación anual."],fixed:[],pending:[]},
   {version:"2.0.2",date:"2026-12-21",title:"Controles más suaves",
     added:[],changed:["Transiciones más suaves en botones, pestañas y navegación."],fixed:[],pending:[]},
   {version:"2.0.1",date:"2026-12-21",title:"Servicios",

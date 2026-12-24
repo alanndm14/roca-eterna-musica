@@ -2,6 +2,10 @@
 
 PWA para organizar el ministerio de musica de Roca Eterna: repertorio, programacion, PDFs de letra/acordes, tonos, lideres de adoracion, historial, estadisticas y preparacion para musicos.
 
+## Manual del equipo
+
+[Guía práctica para responsables sin conocimientos técnicos](docs/guia-administracion.md).
+
 ## Stack
 
 - React + Vite

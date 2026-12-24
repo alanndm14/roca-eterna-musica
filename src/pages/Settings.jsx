@@ -13,6 +13,7 @@ import { useMusicData } from "../hooks/useMusicData";
 import { analyzeImport, mergeImportedSong, parseSongsTable } from "../services/importSongs";
 import { songCategory, countSongThemes, canonicalThemeKey, collectSongThemes, getInstitutionalLogo, getSongCategoryOptions, normalizeThemeName, resolveAppLogoForNotification, resolvePublicAssetUrl } from "../services/songUtils";
 import { diagnosePublicAsset } from "../services/publicPdfTools";
+import { checkSongFileConnection } from "../services/githubPdfUpload";
 import { getLastPushResult, isPushBackendConfigured, sendExternalPush } from "../services/externalPush";
 import { cleanupCurrentUserFcmTokens, diagnosePushNotifications, disablePushNotificationsForUser, enablePushNotificationsForUser, getCurrentPushTokenForUser, getLastBackgroundPush, getLastForegroundPush, reinstallMessagingServiceWorker, requestSiteNotificationPermissionOnly, testLocalNotification } from "../services/pushNotifications";
 import { appDarkLogo, appLogo, fallbackAppLogo } from "../assets/logo";
@@ -113,6 +114,7 @@ export function Settings() {
   const [importMode, setImportMode] = useState("skip");
   const [importResult, setImportResult] = useState(null);
   const [pdfIndexResult, setPdfIndexResult] = useState(null);
+  const [fileConnectionStatus, setFileConnectionStatus] = useState("idle");
   const [isIndexingPdfs, setIsIndexingPdfs] = useState(false);
   const [pdfIndexProgress, setPdfIndexProgress] = useState(null);
   const [enablePdfOcr, setEnablePdfOcr] = useState(false);
@@ -634,7 +636,7 @@ export function Settings() {
   const areas = [
     ["personal","Mi cuenta","mis preferencias modo oscuro tema colores acento sesión cerrar nombre notificaciones avisos permisos dispositivos"],
     isFullAdmin && ["church","Iglesia","institucional nombre logo líderes horarios categorías tipos de canto servicios tonalidad versículo diario biblia"],
-    (isFullAdmin || isEditor) && ["catalog","Repertorio","temas fusionar " + (isFullAdmin ? "importar csv archivos pdf buscar índice" : "")],
+    (isFullAdmin || isEditor) && ["catalog","Repertorio","temas fusionar " + (isFullAdmin ? "importar csv archivos pdf buscar índice conexión comprobar portadas audios" : "")],
     canManageAccess && ["access","Integrantes","equipo responsables administradores correos autorizados usuarios acceso permisos roles músicos coristas medios"],
     ["app","Sistema","ayuda instalar actualizar actualización actualizaciones versión guía novedades respaldo copia auditoría mantenimiento"],
     import.meta.env.DEV && isFullAdmin && ["dev","Desarrollo","demo"]
@@ -1387,6 +1389,43 @@ export function Settings() {
                   </span>
                 ) : null}
               </div>
+            ) : null}
+          </div>
+        </Card>
+        ) : null}
+
+        {isFullAdmin ? (
+        <Card>
+          <div className="flex items-center gap-3">
+            <FileSearch className="h-5 w-5 text-brass" />
+            <h2 className="text-xl font-bold text-ink">Conexión de archivos</h2>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-ink/60">
+            Comprueba si el sistema tiene permiso para guardar PDFs, portadas y audios de ensayo.
+            No es necesario subir un archivo ni renovar claves manualmente.
+          </p>
+          <Button className="mt-4" variant="secondary" isLoading={fileConnectionStatus === "checking"}
+            disabled={fileConnectionStatus === "checking"} onClick={async () => {
+              setFileConnectionStatus("checking");
+              try {
+                await checkSongFileConnection();
+                setFileConnectionStatus("ok");
+              } catch {
+                setFileConnectionStatus("failed");
+              }
+            }}>
+            {fileConnectionStatus === "checking" ? "Comprobando..." : "Comprobar conexión"}
+          </Button>
+          <div aria-live="polite">
+            {fileConnectionStatus === "ok" ? (
+              <p className="mt-3 rounded-xl bg-emerald-500/10 p-3 text-sm font-semibold text-ink">
+                Conexión correcta. No se modificó ningún archivo.
+              </p>
+            ) : fileConnectionStatus === "failed" ? (
+              <p className="mt-3 rounded-xl bg-red-500/10 p-3 text-sm font-semibold text-ink">
+                No se pudo comprobar la conexión. Espera un minuto y vuelve a intentarlo.
+                Si el problema continúa, avisa al responsable de la página.
+              </p>
             ) : null}
           </div>
         </Card>
