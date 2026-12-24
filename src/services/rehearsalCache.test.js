@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readShelf,saveSnapshot,forgetShelf,snapshotService,scoreUrl,scoreBlob} from "./rehearsalCache.js";
+import {readShelf,saveSnapshot,forgetShelf,snapshotService,scoreUrl,scoreBlob,downloadCachedScore} from "./rehearsalCache.js";
 
 test("Orden local separado por cuenta, actualizado y limitado a doce servicios",()=>{
   const values=new Map();
@@ -42,4 +42,32 @@ test("Descargas simultáneas comparten una solicitud y un HTML no sustituye al P
     await assert.rejects(scoreBlob("bad"));
     assert.ok(!cache.has("bad"));
   } finally {delete navigator.onLine; globalThis.fetch=originalFetch;delete globalThis.caches;}
+});
+
+// A fresh viewer can retrieve saved bytes with the network disabled, and
+// downloading the copy does not use the network or the PDF renderer.
+test("La descarga y lectura offline usan exclusivamente bytes guardados",async()=>{
+  const saved=new Response("%PDF-1.7\n%%EOF",{headers:{"Content-Type":"application/pdf"}});
+  const origFetch=globalThis.fetch,origTimeout=globalThis.setTimeout;
+  const origCreate=URL.createObjectURL,origRevoke=URL.revokeObjectURL;
+  let clicked=false,removed=false,downloadedBlob,revoked=false;
+  const anchor={click(){clicked=true;},remove(){removed=true;}};
+  Object.defineProperty(navigator,"onLine",{value:false,configurable:true});
+  globalThis.fetch=()=>{throw Error("No debe acceder a la red");};
+  globalThis.caches={open:async()=>({match:async k=>k==="stored-offline" ? saved.clone() : undefined})};
+  globalThis.document={createElement:()=>anchor,body:{append(){}}};
+  URL.createObjectURL=blob=>{downloadedBlob=blob;return "blob:synthetic";};
+  URL.revokeObjectURL=()=>{revoked=true;};
+  globalThis.setTimeout=fn=>{fn();return 0;};
+  try {
+    assert.equal(await (await scoreBlob("stored-offline")).text(),"%PDF-1.7\n%%EOF");
+    await downloadCachedScore("stored-offline","Copia: prueba");
+    assert.equal(anchor.download,"Copia- prueba.pdf");
+    assert.equal(await downloadedBlob.text(),"%PDF-1.7\n%%EOF");
+    assert.ok(clicked && removed && revoked);
+    await assert.rejects(downloadCachedScore("missing","Copia"));
+  } finally {
+    delete navigator.onLine;delete globalThis.caches;delete globalThis.document;
+    globalThis.fetch=origFetch;globalThis.setTimeout=origTimeout;URL.createObjectURL=origCreate;URL.revokeObjectURL=origRevoke;
+  }
 });

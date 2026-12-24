@@ -1,21 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { scoreBlob } from "../../services/rehearsalCache";
+import { cachedScore, downloadCachedScore, scoreBlob } from "../../services/rehearsalCache";
+import { openScoreDocument } from "../../services/scoreRenderer";
+import { Button } from "../ui/Button";
 
 export function ScorePages({url,fallback,title}) {
   const host=useRef(null);
   const [status,setStatus]=useState("loading");
+  const [saved,setSaved]=useState(false);
+  const [downloadError,setDownloadError]=useState("");
+  const download=async()=>{
+    try {await downloadCachedScore(url,title);setDownloadError("");}
+    catch {setDownloadError("No se pudo descargar la copia local. Vuelve a abrir el servicio con internet.");}
+  };
   useEffect(()=>{
     let cancelled=false,task,render;
     const node=host.current;
     node.replaceChildren();
-    setStatus("loading");
+    setStatus("loading");setSaved(false);setDownloadError("");
     (async()=>{
       try {
-        const [pdf,worker,blob]=await Promise.all([import("pdfjs-dist"),import("pdfjs-dist/build/pdf.worker.min.mjs?url"),scoreBlob(url)]);
-        const data=await blob.arrayBuffer();
+        const savedResponse=await cachedScore(url);
+        if (!cancelled) setSaved(Boolean(savedResponse));
+        const blob=await scoreBlob(url);
+        const cached=await cachedScore(url);
         if (cancelled) return;
-        pdf.GlobalWorkerOptions.workerSrc=worker.default;
-        task=pdf.getDocument({data,isEvalSupported:false});
+        setSaved(Boolean(cached));
+        task=await openScoreDocument(blob);
+        if (cancelled) {await task.destroy().catch(()=>{});return;}
         const doc=await task.promise;
         for(let i=1;i<=doc.numPages;i++){
           const page=await doc.getPage(i);
@@ -42,8 +53,15 @@ export function ScorePages({url,fallback,title}) {
   },[url,title]);
   return <>
     <div className="score-pages" ref={host}/>
+    {status==="ready" && saved && <div className="p-2 text-center"><Button variant="secondary" onClick={download}>Descargar PDF guardado</Button>{downloadError && <p role="alert">{downloadError}</p>}</div>}
     {status==="loading" && <p role="status" className="p-6 text-center text-sm">Abriendo partitura…</p>}
-    {status==="failed" && (navigator.onLine && fallback ?
+    {status==="failed" && (saved ?
+      <div className="space-y-3 p-5" role="status">
+        <p>El visor no pudo abrir esta partitura. El archivo está guardado en este dispositivo.</p>
+        <Button variant="secondary" onClick={download}>Descargar PDF guardado</Button>
+        {downloadError && <p role="alert">{downloadError}</p>}
+        {navigator.onLine && fallback && <a className="block text-sm underline" href={fallback} target="_blank" rel="noreferrer">Abrir alternativa en línea</a>}
+      </div> : navigator.onLine && fallback ?
       <iframe title={"Acordes de "+title} src={fallback} className="h-full w-full"/> :
       <p className="p-5">Esta partitura no está disponible. Vuelve a abrir el servicio con internet.</p>)}
   </>;
