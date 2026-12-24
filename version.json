@@ -1,12 +1,13 @@
 {
-  "version": "1.0.57",
-  "displayVersion": "2.0.2",
-  "buildVersion": "1.0.57",
-  "releaseId": "2026-12-21-musica-202",
-  "date": "2026-12-21",
+  "version": "1.0.58",
+  "displayVersion": "2.0.3",
+  "buildVersion": "1.0.58",
+  "releaseId": "2026-12-24-musica-203",
+  "date": "2026-12-24",
   "critical": false,
   "silent": false,
   "changes": [
-    "Transiciones más suaves en botones, pestañas y navegación."
+    "Comprobar conexión de archivos desde Ajustes → Repertorio.",
+    "La subida de archivos utiliza permisos automáticos de la cuenta institucional."
   ]
 }
