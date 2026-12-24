@@ -1,48 +1,19 @@
 # Subida de audio de ensayo a GitHub
 
-La app puede guardar audios de ensayo en `public/practice-guides` dentro del
-repositorio de GitHub.
+El equipo musical puede guardar audios en **Material de ensayo** de cada canto,
+sin gestionar claves ni entrar a GitHub. Los formatos admitidos son MP3, M4A, WAV
+y OGG, hasta 25 MB. Utiliza únicamente archivos que tengas permiso para compartir.
 
-## Archivos pequeños
+## Autenticación automática
 
-Los audios de hasta 3 MB siguen subiendo por la función de Vercel
-`api/uploadPracticeGuideToGithub.js`, igual que antes.
+Los audios de hasta 3 MB se guardan mediante la función del servidor. Para audios
+mayores de 3 MB, el servidor autoriza la subida directa desde el navegador mediante
+un token de instalación de corta duración con permiso Contents: write, limitado
+al repositorio de música. El token para la subida directa no se reutiliza en el
+servidor. Después de subir, el backend guarda los metadatos en Firestore.
 
-## Archivos grandes
+PDFs, portadas y guías utilizan la misma GitHub App **Roca Eterna Practice Upload**.
+No dependen de un token personal de renovación anual. Para revisar las variables,
+los permisos y la recuperación, consulta [Subida de PDFs](subida-pdf-github.md).
 
-Para audios mayores de 3 MB y hasta 25 MB, la app usa una subida directa desde
-el navegador a GitHub. Esto evita el límite de tamaño del cuerpo de petición de
-Vercel.
-
-Esta ruta no expone el token permanente de GitHub. El backend crea un token
-temporal de GitHub App, válido por poco tiempo, y solo después la app sube el
-archivo directo a GitHub.
-
-## Variables necesarias en Vercel
-
-Además de las variables existentes para PDFs y Firebase Admin, agrega:
-
-```env
-GITHUB_PRACTICE_UPLOAD_APP_ID=<id de la GitHub App>
-GITHUB_PRACTICE_UPLOAD_INSTALLATION_ID=<id de instalación>
-GITHUB_PRACTICE_UPLOAD_PRIVATE_KEY=<private key de la GitHub App>
-GITHUB_PRACTICE_GUIDES_BASE_PATH=public/practice-guides
-```
-
-La GitHub App debe estar instalada en el repositorio y tener permiso:
-
-```text
-Repository permissions:
-- Contents: Read and write
-```
-
-Después de guardar variables, haz redeploy del backend en Vercel.
-
-## Flujo
-
-1. El usuario selecciona el audio desde la app.
-2. Si pesa 3 MB o menos, se guarda por la función normal.
-3. Si pesa más de 3 MB, el backend prepara una ruta y un token temporal.
-4. El navegador sube el audio directo a GitHub.
-5. El backend guarda los metadatos del audio en Firestore.
-
+Comprobación sin subir un archivo: **Configuración → Repertorio → Conexión de archivos**.

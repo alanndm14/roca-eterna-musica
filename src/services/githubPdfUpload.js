@@ -86,6 +86,13 @@ async function sendUploadRequest(payload) {
   }
 }
 
+// Diagnóstico para administradores: no sube ni modifica archivos.
+export async function checkSongFileConnection() {
+  const result = await sendUploadRequest({ mode: "check_connection" });
+  if (result?.ok !== true) throw new Error("No se pudo comprobar la conexión.");
+  return result;
+}
+
 export async function uploadSongPdfFile(song, file) {
   if (!song?.id) throw new Error("Selecciona un canto valido.");
   if (!file) throw new Error("Selecciona un archivo PDF.");

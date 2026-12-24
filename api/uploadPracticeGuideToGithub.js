@@ -1,5 +1,5 @@
 import admin from "firebase-admin";
-import crypto from "crypto";
+import { createGithubAppUploadToken } from "../server/githubUploadAuth.js";
 import {
   applyCors,
   encodeGithubPath,
@@ -26,23 +26,6 @@ const VALID_VOICES = new Set(["all", "melody", "soprano", "alto", "tenor", "seco
 const VALID_SIGNATURES = new Set(["2/4", "3/4", "4/4", "6/8"]);
 const activeUpdates = new Set();
 
-function base64UrlJson(value) {
-  return Buffer.from(JSON.stringify(value)).toString("base64url");
-}
-
-function signGithubAppJwt(appId, privateKey) {
-  const now = Math.floor(Date.now() / 1000);
-  const unsigned = `${base64UrlJson({ alg: "RS256", typ: "JWT" })}.${base64UrlJson({
-    iat: now - 60,
-    exp: now + 540,
-    iss: appId
-  })}`;
-  const signer = crypto.createSign("RSA-SHA256");
-  signer.update(unsigned);
-  signer.end();
-  return `${unsigned}.${signer.sign(privateKey, "base64url")}`;
-}
-
 function safeSegment(value = "", fallback = "archivo") {
   return String(value || "")
     .normalize("NFD")
@@ -66,14 +49,13 @@ function validateId(value, label) {
 }
 
 function practiceConfig() {
-  const token = process.env.GITHUB_PDF_UPLOAD_TOKEN || "";
   const owner = process.env.GITHUB_PDF_UPLOAD_OWNER || "";
   const repo = process.env.GITHUB_PDF_UPLOAD_REPO || "";
   const branch = process.env.GITHUB_PDF_UPLOAD_BRANCH || "main";
   const basePath = String(process.env.GITHUB_PRACTICE_GUIDES_BASE_PATH || "public/practice-guides")
     .replace(/\\/g, "/")
     .replace(/^\/+|\/+$/g, "");
-  if (!token || !owner || !repo) {
+  if (!owner || !repo) {
     const error = new Error("La subida de guías no está configurada en el servidor.");
     error.status = 503;
     error.code = "GITHUB_PRACTICE_UPLOAD_NOT_CONFIGURED";
@@ -86,28 +68,11 @@ function practiceConfig() {
     throw error;
   }
   return {
-    token,
     owner,
     repo,
     branch,
-    basePath,
-    committerName: process.env.GITHUB_PDF_UPLOAD_COMMITTER_NAME || "",
-    committerEmail: process.env.GITHUB_PDF_UPLOAD_COMMITTER_EMAIL || ""
+    basePath
   };
-}
-
-function githubAppConfig() {
-  const appId = process.env.GITHUB_PRACTICE_UPLOAD_APP_ID || process.env.GITHUB_APP_ID || "";
-  const installationId = process.env.GITHUB_PRACTICE_UPLOAD_INSTALLATION_ID || process.env.GITHUB_APP_INSTALLATION_ID || "";
-  const privateKey = (process.env.GITHUB_PRACTICE_UPLOAD_PRIVATE_KEY || process.env.GITHUB_APP_PRIVATE_KEY || "")
-    .replace(/\\n/g, "\n");
-  if (!appId || !installationId || !privateKey) {
-    const error = new Error("Para subir audios mayores de 3 MB configura una GitHub App de subida directa.");
-    error.status = 503;
-    error.code = "GITHUB_APP_NOT_CONFIGURED";
-    throw error;
-  }
-  return { appId, installationId, privateKey };
 }
 
 function contentUrl(config, repoPath) {
@@ -157,36 +122,6 @@ function resolvePracticeGuidePath(config, songId, guideId, body = {}, existing =
   return `${config.basePath}/${safeSegment(songId, "canto")}/${fileName}`;
 }
 
-async function createGithubAppUploadToken() {
-  const appConfig = githubAppConfig();
-  const jwt = signGithubAppJwt(appConfig.appId, appConfig.privateKey);
-  const response = await fetch(`https://api.github.com/app/installations/${encodeURIComponent(appConfig.installationId)}/access_tokens`, {
-    method: "POST",
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${jwt}`,
-      "Content-Type": "application/json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "Roca-Eterna-Musica-Practice-Uploader"
-    },
-    body: JSON.stringify({ permissions: { contents: "write" } })
-  });
-  const text = await response.text();
-  let payload = {};
-  try {
-    payload = text ? JSON.parse(text) : {};
-  } catch {
-    payload = {};
-  }
-  if (!response.ok || !payload.token) {
-    const error = new Error("No se pudo preparar la subida directa a GitHub.");
-    error.status = response.status === 401 || response.status === 403 ? 503 : 502;
-    error.code = "GITHUB_APP_TOKEN_FAILED";
-    throw error;
-  }
-  return { token: payload.token, expiresAt: payload.expires_at || "" };
-}
-
 async function getGithubFile(config, repoPath) {
   const result = await githubRequest(
     `${contentUrl(config, repoPath)}?ref=${encodeURIComponent(config.branch)}`,
@@ -208,10 +143,7 @@ async function putGithubFile(config, repoPath, buffer, title) {
     message: `${current?.sha ? "Update" : "Add"} vocal practice guide for ${title}`,
     content: buffer.toString("base64"),
     branch: config.branch,
-    ...(current?.sha ? { sha: current.sha } : {}),
-    ...(config.committerName && config.committerEmail ? {
-      committer: { name: config.committerName, email: config.committerEmail }
-    } : {})
+    ...(current?.sha ? { sha: current.sha } : {})
   };
   const result = await githubRequest(contentUrl(config, repoPath), {
     method: "PUT",
@@ -239,10 +171,7 @@ async function deleteGithubFile(config, repoPath, title) {
     body: JSON.stringify({
       message: `Delete vocal practice guide for ${title}`,
       sha: current.sha,
-      branch: config.branch,
-      ...(config.committerName && config.committerEmail ? {
-        committer: { name: config.committerName, email: config.committerEmail }
-      } : {})
+      branch: config.branch
     })
   }, config);
   if (!result.response.ok) {
@@ -433,7 +362,7 @@ export default async function handler(request, response) {
       }
       validateAudioUploadMeta(body);
       const storagePath = resolvePracticeGuidePath(config, songId, guideId, body, existing);
-      const appToken = await createGithubAppUploadToken();
+      const appToken = await createGithubAppUploadToken(config);
       response.status(200).json({
         ok: true,
         mode: "direct_upload",

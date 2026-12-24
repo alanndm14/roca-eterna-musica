@@ -1,4 +1,5 @@
 import admin from "firebase-admin";
+import { checkGithubUploadConnection, getServerUploadToken } from "../server/githubUploadAuth.js";
 
 const DIRECT_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 const URL_IMPORT_MAX_BYTES = 20 * 1024 * 1024;
@@ -88,7 +89,6 @@ export function parseBody(request) {
 }
 
 function serverConfig() {
-  const token = process.env.GITHUB_PDF_UPLOAD_TOKEN || "";
   const owner = process.env.GITHUB_PDF_UPLOAD_OWNER || "";
   const repo = process.env.GITHUB_PDF_UPLOAD_REPO || "";
   const branch = process.env.GITHUB_PDF_UPLOAD_BRANCH || "main";
@@ -96,7 +96,7 @@ function serverConfig() {
     .replace(/\\/g, "/")
     .replace(/^\/+|\/+$/g, "");
 
-  if (!token || !owner || !repo) {
+  if (!owner || !repo) {
     const error = new Error("La funcion de subida no esta configurada. Falta una variable de entorno del servidor.");
     error.status = 503;
     error.code = "GITHUB_UPLOAD_NOT_CONFIGURED";
@@ -110,13 +110,10 @@ function serverConfig() {
   }
 
   return {
-    token,
     owner,
     repo,
     branch,
-    basePath,
-    committerName: process.env.GITHUB_PDF_UPLOAD_COMMITTER_NAME || "",
-    committerEmail: process.env.GITHUB_PDF_UPLOAD_COMMITTER_EMAIL || ""
+    basePath
   };
 }
 
@@ -398,7 +395,7 @@ export async function githubRequest(url, options, config) {
   const response = await fetch(url, {
     ...options,
     headers: {
-      ...githubHeaders(config.token),
+      ...githubHeaders(await getServerUploadToken(config)),
       ...(options.headers || {})
     }
   });
@@ -420,7 +417,7 @@ async function uploadToGithub({ buffer, fileName, songTitle, config }) {
   const lookup = await githubRequest(`${contentUrl}?ref=${encodeURIComponent(config.branch)}`, { method: "GET" }, config);
 
   if (!lookup.response.ok && lookup.response.status !== 404) {
-    const error = new Error("No se pudo consultar el PDF actual en GitHub. Revisa permisos del token.");
+    const error = new Error("No se pudo consultar el PDF actual en GitHub. Revisa la conexión de archivos en Configuración.");
     error.status = lookup.response.status === 401 || lookup.response.status === 403 ? 503 : 502;
     error.code = "GITHUB_LOOKUP_FAILED";
     throw error;
@@ -431,13 +428,7 @@ async function uploadToGithub({ buffer, fileName, songTitle, config }) {
     message: `${exists ? "Update" : "Add"} PDF for ${songTitle}`,
     content: buffer.toString("base64"),
     branch: config.branch,
-    ...(exists ? { sha: lookup.payload.sha } : {}),
-    ...(config.committerName && config.committerEmail ? {
-      committer: {
-        name: config.committerName,
-        email: config.committerEmail
-      }
-    } : {})
+    ...(exists ? { sha: lookup.payload.sha } : {})
   };
   const upload = await githubRequest(contentUrl, {
     method: "PUT",
@@ -449,7 +440,7 @@ async function uploadToGithub({ buffer, fileName, songTitle, config }) {
     const error = new Error(
       upload.response.status === 409
         ? "Hubo un conflicto al reemplazar el PDF. Espera unos segundos y vuelve a intentar."
-        : "No se pudo actualizar el PDF en GitHub. Revisa permisos del token o intenta de nuevo."
+        : "No se pudo actualizar el PDF en GitHub. Revisa la conexión de archivos en Configuración o intenta de nuevo."
     );
     error.status = upload.response.status === 409 ? 409 : 502;
     error.code = upload.response.status === 409 ? "GITHUB_CONFLICT" : "GITHUB_UPLOAD_FAILED";
@@ -552,6 +543,15 @@ export default async function handler(request, response) {
     const requester = await verifyRequester(request);
     enforceRateLimit(requester.uid);
     const body = parseBody(request);
+    if (body.mode === "check_connection") {
+      if (requester.role !== "admin") {
+        response.status(403).json({ ok: false, code: "ADMIN_REQUIRED", message: "Solo un administrador puede comprobar la conexión." });
+        return;
+      }
+      const result = await checkGithubUploadConnection(serverConfig());
+      response.status(200).json(result);
+      return;
+    }
     const songId = validateSongId(body.songId);
     uploadKey = `${requester.uid}:${songId}`;
     if (activeUploads.has(uploadKey)) {

@@ -20,14 +20,13 @@ const VALID_BACKGROUND_MODES = new Set(["image", "color"]);
 const activeCoverUpdates = new Set();
 
 function coverConfig() {
-  const token = process.env.GITHUB_PDF_UPLOAD_TOKEN || "";
   const owner = process.env.GITHUB_PDF_UPLOAD_OWNER || "";
   const repo = process.env.GITHUB_PDF_UPLOAD_REPO || "";
   const branch = process.env.GITHUB_PDF_UPLOAD_BRANCH || "main";
   const basePath = String(process.env.GITHUB_COVERS_BASE_PATH || "public/covers")
     .replace(/\\/g, "/")
     .replace(/^\/+|\/+$/g, "");
-  if (!token || !owner || !repo) {
+  if (!owner || !repo) {
     const error = new Error("La función de portadas no está configurada en el servidor.");
     error.status = 503;
     error.code = "GITHUB_COVER_UPLOAD_NOT_CONFIGURED";
@@ -40,13 +39,10 @@ function coverConfig() {
     throw error;
   }
   return {
-    token,
     owner,
     repo,
     branch,
-    basePath,
-    committerName: process.env.GITHUB_PDF_UPLOAD_COMMITTER_NAME || "",
-    committerEmail: process.env.GITHUB_PDF_UPLOAD_COMMITTER_EMAIL || ""
+    basePath
   };
 }
 
@@ -153,10 +149,7 @@ async function putGithubCover({ config, repoPath, buffer, songTitle }) {
     message: `${exists ? "Update" : "Add"} cover for ${songTitle}`,
     content: buffer.toString("base64"),
     branch: config.branch,
-    ...(exists ? { sha: current.sha } : {}),
-    ...(config.committerName && config.committerEmail ? {
-      committer: { name: config.committerName, email: config.committerEmail }
-    } : {})
+    ...(exists ? { sha: current.sha } : {})
   };
   const upload = await githubRequest(contentUrl(config, repoPath), {
     method: "PUT",
@@ -184,10 +177,7 @@ async function deleteGithubCover({ config, repoPath, songTitle }) {
   const body = {
     message: `Delete cover for ${songTitle}`,
     sha: current.sha,
-    branch: config.branch,
-    ...(config.committerName && config.committerEmail ? {
-      committer: { name: config.committerName, email: config.committerEmail }
-    } : {})
+    branch: config.branch
   };
   const result = await githubRequest(contentUrl(config, repoPath), {
     method: "DELETE",
